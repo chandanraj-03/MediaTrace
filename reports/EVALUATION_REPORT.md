@@ -1,4 +1,4 @@
-# MediaTrace — Option C Final Reproducible Evaluation Report
+# MediaTrace — Final Reproducible Evaluation Report
 
 All metrics below are generated directly from logged hardware, audit, training, and evaluation runs on `genimage_clean` (`13,595` images).
 
@@ -33,7 +33,7 @@ All metrics below are generated directly from logged hardware, audit, training, 
 | `exp7_option_c_stage1` | 30195073 | 0.9237 +/- 0.0031 | 0.9778 +/- 0.0013 | 0.8807 +/- 0.0095 | 0.9584 +/- 0.0033 | 0.9588 +/- 0.0031 | 0.1116 +/- 0.0086 | 411.96667 | 3.58533 |
 | `exp7_option_c_stage2` | 30195073 | 0.9167 +/- 0.0069 | 0.9756 +/- 0.0023 | 0.8788 +/- 0.0118 | 0.9580 +/- 0.0057 | 0.9584 +/- 0.0055 | 0.1156 +/- 0.0031 | 731.56667 | 3.58667 |
 
-## 4. Per-Generator Breakdown (Option C Stage 2 vs. Standalone Branches)
+## 4. Per-Generator Breakdown ( Stage 2 vs. Standalone Branches)
 
 | Experiment | Split | Generator | Acc (Mean) | ROC-AUC (Mean +/- Std) | F1 (Mean) |
 | :--- | :--- | :--- | ---: | ---: | ---: |

@@ -30,7 +30,7 @@ class TemporalAttentionPool(nn.Module):
 
 
 class MediaTraceVideoModel(nn.Module):
-    """Group-of-frames temporal forensics model built atop Option C frame branches."""
+    """Group-of-frames temporal forensics model built atop frame branches."""
 
     def __init__(
         self,

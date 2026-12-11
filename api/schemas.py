@@ -1,4 +1,4 @@
-"""Pydantic request/response schemas for the MediaTrace Option C FastAPI service."""
+"""Pydantic request/response schemas for the MediaTrace FastAPI service."""
 
 from __future__ import annotations
 

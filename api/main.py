@@ -121,7 +121,7 @@ def _validate_and_decode_video(
 
 
 def create_app(pipeline_override: ExplainabilityPipeline | None = None) -> FastAPI:
-    app = FastAPI(title="MediaTrace Option C API", version="0.1.0")
+    app = FastAPI(title="MediaTrace API", version="0.1.0")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[

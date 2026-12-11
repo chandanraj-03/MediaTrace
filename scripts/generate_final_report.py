@@ -22,7 +22,7 @@ def main() -> int:
     faith_p = reports / "explainability_faithfulness.json"
 
     lines: list[str] = [
-        "# MediaTrace — Option C Final Reproducible Evaluation Report",
+        "# MediaTrace — Final Reproducible Evaluation Report",
         "",
         "All metrics below are generated directly from logged hardware, audit, training, and evaluation runs on `genimage_clean` (`13,595` images).",
         "",
@@ -80,7 +80,7 @@ def main() -> int:
         with open(per_gen_p, "r", newline="", encoding="utf-8") as f:
             pg_rows = list(csv.DictReader(f))
         lines += [
-            "## 4. Per-Generator Breakdown (Option C Stage 2 vs. Standalone Branches)",
+            "## 4. Per-Generator Breakdown ( Stage 2 vs. Standalone Branches)",
             "",
             "| Experiment | Split | Generator | Acc (Mean) | ROC-AUC (Mean +/- Std) | F1 (Mean) |",
             "| :--- | :--- | :--- | ---: | ---: | ---: |",

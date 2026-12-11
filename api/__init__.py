@@ -1,1 +1,1 @@
-"""FastAPI serving layer for MediaTrace Option C."""
+"""FastAPI serving layer for MediaTrace."""

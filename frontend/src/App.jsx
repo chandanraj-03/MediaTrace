@@ -135,7 +135,7 @@ export default function App() {
     <div className="container">
       <header className="header">
         <div>
-          <h1>MediaTrace — Option C</h1>
+          <h1>MediaTrace</h1>
           <p>
             Multi-Branch Image &amp; Video Forensics: ResNet50 + ViT-Tiny + 2D FFT &amp; RAPS
           </p>

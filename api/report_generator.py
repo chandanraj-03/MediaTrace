@@ -24,7 +24,7 @@ def build_json_report(analysis: dict[str, Any]) -> bytes:
 
     payload = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "system": "MediaTrace — Option C (ResNet50 + ViT-Tiny + 2D FFT)",
+        "system": "MediaTrace (ResNet50 + ViT-Tiny + 2D FFT)",
         **cleaned,
     }
     return json.dumps(payload, indent=2).encode("utf-8")
@@ -91,7 +91,7 @@ def build_html_report(analysis: dict[str, Any]) -> str:
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>MediaTrace Option C Analysis Report</title>
+<title>MediaTrace Analysis Report</title>
 <style>
   body {{ font-family: system-ui, -apple-system, sans-serif; margin: 28px; color: #111827; line-height: 1.5; }}
   h1 {{ margin-bottom: 4px; }}
@@ -109,7 +109,7 @@ def build_html_report(analysis: dict[str, Any]) -> str:
 </style>
 </head>
 <body>
-  <h1>MediaTrace — Option C Forensic Report</h1>
+  <h1>MediaTrace Forensic Report</h1>
   <div class="sub">Generated: {ts} | Mode: {"Video (Group of Frames)" if is_video else "Image"} | Branches: {", ".join(map(html.escape, analysis.get("active_branches", [])))}</div>
   <div class="summary">
     <div class="box"><div>Predicted Verdict</div><div class="verdict">{pred}</div></div>

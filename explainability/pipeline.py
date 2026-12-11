@@ -62,7 +62,7 @@ def _tensor_to_224_rgb(x_spatial: torch.Tensor) -> np.ndarray:
 
 
 class ExplainabilityPipeline:
-    """Run Option C inference plus Grad-CAM, ViT Rollout, and FFT visualizations."""
+    """Run inference plus Grad-CAM, ViT Rollout, and FFT visualizations."""
 
     def __init__(
         self,

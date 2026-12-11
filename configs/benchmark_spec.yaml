@@ -1,4 +1,4 @@
-# Shared Option B & Option C Benchmark Contract
+# Shared Option B & Benchmark Contract
 benchmark_name: "genimage_clean_option_b_parity"
 data_root: "datasets/processed/genimage_clean"
 manifest_csv: "datasets/manifests/genimage_clean_manifest.csv"

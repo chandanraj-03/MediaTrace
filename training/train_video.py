@@ -96,7 +96,7 @@ def main() -> None:
         "--init-ckpt",
         type=Path,
         default=ROOT / "checkpoints" / "exp7_option_c_stage2_seed42.pt",
-        help="Image Option C checkpoint used to initialize spatial/frequency branches.",
+        help="Image checkpoint used to initialize spatial/frequency branches.",
     )
     parser.add_argument("--out-ckpt", type=Path, default=ROOT / "checkpoints" / "mediatrace_video.pt")
     parser.add_argument("--metrics-out", type=Path, default=ROOT / "reports" / "video_metrics.json")

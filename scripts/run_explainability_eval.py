@@ -79,7 +79,7 @@ def main() -> int:
     compute_real_raps_baseline(val_loader, raps_npz, device=device)
     print(f"Saved REAL RAPS baseline -> {raps_npz}", flush=True)
 
-    # 2. Load Option C checkpoint + val-fitted threshold & temperature
+    # 2. Load checkpoint + val-fitted threshold & temperature
     ckpt = ROOT / "checkpoints" / f"exp7_option_c_stage2_seed{args.seed}.pt"
     metrics_json = ROOT / "experiments" / "runs" / f"exp7_option_c_stage2_seed{args.seed}" / "metrics.json"
     if not ckpt.is_file():

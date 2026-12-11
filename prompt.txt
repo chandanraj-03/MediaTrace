@@ -1,8 +1,8 @@
-# Project: MediaTrace — Option C (CNN + Vision Transformer + Frequency Analysis)
+# Project: MediaTrace — (CNN + Vision Transformer + Frequency Analysis)
 
 Act as a senior AI/ML engineer, deep learning researcher, and computer vision specialist.
 
-Help me develop **Option C of MediaTrace**, an AI-powered image-forensics system that detects whether an image is REAL or AI-GENERATED using three complementary feature-extraction branches:
+Help me develop ** of MediaTrace**, an AI-powered image-forensics system that detects whether an image is REAL or AI-GENERATED using three complementary feature-extraction branches:
 
 1. CNN — Local visual feature extraction.
 2. Vision Transformer (ViT) — Global visual feature extraction.
@@ -376,7 +376,7 @@ Do not implement everything in one step.
 ## 12. Important Research Rules
 
 - Do not fabricate experimental results.
-- Do not assume Option C will outperform Option B.
+- Do not assume will outperform Option B.
 - Do not claim FFT uniquely identifies AI-generated images.
 - Do not train large models from scratch.
 - Prevent data leakage.
@@ -388,7 +388,7 @@ Do not implement everything in one step.
 
 ## Expected Deliverable
 
-A complete working Option C prototype that:
+A complete working prototype that:
 
 1. Accepts an image.
 2. Extracts CNN visual features.

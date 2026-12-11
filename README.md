@@ -1,4 +1,4 @@
-# MediaTrace — Option C (CNN + Vision Transformer + Frequency Analysis)
+# MediaTrace — (CNN + Vision Transformer + Frequency Analysis)
 
 Multi-branch image-forensics research prototype classifying images as `REAL` or `AI-GENERATED` by combining:
 
@@ -28,7 +28,7 @@ uv sync --python 3.12
 .venv\Scripts\python.exe training\train_branch.py --exp all
 .venv\Scripts\python.exe training\late_fusion.py
 
-# 5. Phases 4 & 5: Pairwise (Exp 4-6) & Complete Option C (Exp 7) Stage 1 + Stage 2
+# 5. Phases 4 & 5: Pairwise (Exp 4-6) & Complete (Exp 7) Stage 1 + Stage 2
 .venv\Scripts\python.exe training\train_fusion.py --exp all
 
 # 6. Phase 6: Explainability panels, REAL RAPS baseline & Deletion/Insertion faithfulness
@@ -54,9 +54,7 @@ npm install
 npm run dev
 ```
 
-## Dataset Parity with Option B
-
-Option C uses the frozen, SHA-256 checksummed, JPEG-harmonized (`Q=90`, `subsampling=0`) benchmark in `datasets/manifests/genimage_clean_manifest.csv` (`13,595` images across `4` seen and `4` unseen generator families), resolving `rel_path` relative to `datasets/processed/genimage_clean/`.
+## Dataset Parity with Option B uses the frozen, SHA-256 checksummed, JPEG-harmonized (`Q=90`, `subsampling=0`) benchmark in `datasets/manifests/genimage_clean_manifest.csv` (`13,595` images across `4` seen and `4` unseen generator families), resolving `rel_path` relative to `datasets/processed/genimage_clean/`.
 
 ## Research Guardrails
 
