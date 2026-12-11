@@ -1,0 +1,18 @@
+{
+  "manifest_path": "d:\\fake01_cnn\\datasets\\manifests\\local_face_sample_manifest.csv",
+  "manifest_sha256": "4fed9d3642355744f0636cff47f953c8067938aa7f96e1728cddf045ec11c903",
+  "deduplication": {
+    "input_rows": 12000,
+    "kept_rows": 11928,
+    "dropped_sha256": 1,
+    "dropped_phash_near_dups": 71
+  },
+  "split_counts": {
+    "test_seen | real_camera | label=0": 1961,
+    "test_seen | unspecified_local | label=1": 1986,
+    "train | real_camera | label=0": 2000,
+    "train | unspecified_local | label=1": 1998,
+    "val | real_camera | label=0": 2000,
+    "val | unspecified_local | label=1": 1983
+  }
+}

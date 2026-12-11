@@ -1,0 +1,176 @@
+{
+  "manifest_csv": "D:\\fake02_vit\\datasets\\manifests\\genimage_clean_manifest.csv",
+  "manifest_sha256": "7f83c92ac75fb883f13d3a7e733ce7748a555d0fd7f531751403d901b223ef03",
+  "leakage_checks": {
+    "duplicate_id_across_splits": 0,
+    "duplicate_sha256_across_splits": 0,
+    "phash_near_dups_across_splits": 0,
+    "seen_generators": [
+      "ADM",
+      "BigGAN",
+      "Midjourney",
+      "stable_diffusion_v_1_4"
+    ],
+    "unseen_generators": [
+      "VQDM",
+      "glide",
+      "stable_diffusion_v_1_5",
+      "wukong"
+    ],
+    "generator_overlap": []
+  },
+  "file_integrity_and_distribution": {
+    "total_rows": 13595,
+    "missing_files": 0,
+    "corrupt_files": 0,
+    "format_by_label": {
+      "label=0|JPEG": 6799,
+      "label=1|JPEG": 6796
+    },
+    "exif_by_label": {
+      "label=0|exif=False": 6799,
+      "label=1|exif=False": 6796
+    },
+    "min_dim_lt_224_by_label": {
+      "label=0|lt224=False": 6449,
+      "label=0|lt224=True": 350,
+      "label=1|lt224=False": 5347,
+      "label=1|lt224=True": 1449
+    },
+    "generator_min_dim_summary": {
+      "ADM|label=0": {
+        "count": 1450,
+        "min": 68,
+        "median": 375.0,
+        "max": 2048,
+        "pct_lt_224": 6.97
+      },
+      "ADM|label=1": {
+        "count": 1450,
+        "min": 256,
+        "median": 256.0,
+        "max": 256,
+        "pct_lt_224": 0.0
+      },
+      "BigGAN|label=0": {
+        "count": 1449,
+        "min": 86,
+        "median": 375.0,
+        "max": 2848,
+        "pct_lt_224": 2.48
+      },
+      "BigGAN|label=1": {
+        "count": 1449,
+        "min": 128,
+        "median": 128.0,
+        "max": 128,
+        "pct_lt_224": 100.0
+      },
+      "Midjourney|label=0": {
+        "count": 1450,
+        "min": 60,
+        "median": 375.0,
+        "max": 2482,
+        "pct_lt_224": 6.21
+      },
+      "Midjourney|label=1": {
+        "count": 1447,
+        "min": 1024,
+        "median": 1024.0,
+        "max": 1024,
+        "pct_lt_224": 0.0
+      },
+      "VQDM|label=0": {
+        "count": 250,
+        "min": 97,
+        "median": 375.0,
+        "max": 2448,
+        "pct_lt_224": 2.4
+      },
+      "VQDM|label=1": {
+        "count": 250,
+        "min": 256,
+        "median": 256.0,
+        "max": 256,
+        "pct_lt_224": 0.0
+      },
+      "glide|label=0": {
+        "count": 250,
+        "min": 90,
+        "median": 375.0,
+        "max": 1200,
+        "pct_lt_224": 0.8
+      },
+      "glide|label=1": {
+        "count": 250,
+        "min": 256,
+        "median": 256.0,
+        "max": 256,
+        "pct_lt_224": 0.0
+      },
+      "stable_diffusion_v_1_4|label=0": {
+        "count": 1450,
+        "min": 50,
+        "median": 375.0,
+        "max": 2721,
+        "pct_lt_224": 7.59
+      },
+      "stable_diffusion_v_1_4|label=1": {
+        "count": 1450,
+        "min": 512,
+        "median": 512.0,
+        "max": 512,
+        "pct_lt_224": 0.0
+      },
+      "stable_diffusion_v_1_5|label=0": {
+        "count": 250,
+        "min": 144,
+        "median": 375.0,
+        "max": 1075,
+        "pct_lt_224": 1.2
+      },
+      "stable_diffusion_v_1_5|label=1": {
+        "count": 250,
+        "min": 512,
+        "median": 512.0,
+        "max": 512,
+        "pct_lt_224": 0.0
+      },
+      "wukong|label=0": {
+        "count": 250,
+        "min": 90,
+        "median": 375.0,
+        "max": 960,
+        "pct_lt_224": 0.8
+      },
+      "wukong|label=1": {
+        "count": 250,
+        "min": 512,
+        "median": 512.0,
+        "max": 512,
+        "pct_lt_224": 0.0
+      }
+    }
+  },
+  "metadata_shortcut_probe_full": {
+    "n_train": 8156,
+    "val_auc": 0.9847,
+    "val_n": 1439,
+    "test_seen_auc": 0.9926,
+    "test_seen_n": 2000,
+    "test_unseen_auc": 0.9524,
+    "test_unseen_n": 2000
+  },
+  "metadata_shortcut_probe_ge224": {
+    "n_train": 6847,
+    "val_auc": 0.9869,
+    "val_n": 1224,
+    "test_seen_auc": 0.9913,
+    "test_seen_n": 1738,
+    "test_unseen_auc": 0.9519,
+    "test_unseen_n": 1987
+  },
+  "shortcut_alert_threshold": 0.65,
+  "shortcut_detected_full": true,
+  "shortcut_detected_ge224": true
+}

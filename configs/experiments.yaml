@@ -1,0 +1,63 @@
+# Ablation Experiments & Staged Fusion Protocol
+experiments:
+  exp0_late_fusion:
+    type: "late_fusion"
+    sources: ["exp1_cnn", "exp2_vit", "exp3_frequency"]
+    methods: ["mean_logit", "mean_prob", "val_logistic_stack"]
+
+  exp1_cnn:
+    type: "standalone"
+    active_branches: ["cnn"]
+    epochs: 15
+    early_stopping_patience: 4
+
+  exp2_vit:
+    type: "standalone"
+    active_branches: ["vit"]
+    epochs: 15
+    early_stopping_patience: 4
+
+  exp3_frequency:
+    type: "standalone"
+    active_branches: ["frequency"]
+    epochs: 20
+    early_stopping_patience: 5
+
+  exp4_cnn_vit:
+    type: "fusion"
+    active_branches: ["cnn", "vit"]
+    stage1_frozen_epochs: 8
+    stage2_unfreeze_epochs: 8
+
+  exp5_cnn_freq:
+    type: "fusion"
+    active_branches: ["cnn", "frequency"]
+    stage1_frozen_epochs: 8
+    stage2_unfreeze_epochs: 8
+
+  exp6_vit_freq:
+    type: "fusion"
+    active_branches: ["vit", "frequency"]
+    stage1_frozen_epochs: 8
+    stage2_unfreeze_epochs: 8
+
+  exp7_option_c:
+    type: "fusion"
+    active_branches: ["cnn", "vit", "frequency"]
+    stage1_frozen_epochs: 8
+    stage2_unfreeze_epochs: 8
+
+fusion_protocol:
+  stage1:
+    freeze_backbones: true
+    head_lr: 3.0e-4
+    early_stopping_patience: 3
+  stage2:
+    unfreeze_cnn_layers: ["layer4"]
+    keep_cnn_bn_frozen: true
+    unfreeze_vit_last_blocks: 2
+    unfreeze_freq_top_blocks: 1
+    backbone_lr_multiplier: 0.1
+    head_lr: 1.0e-4
+    early_stopping_patience: 3
+    gradient_checkpointing_vram_threshold_mb: 5000

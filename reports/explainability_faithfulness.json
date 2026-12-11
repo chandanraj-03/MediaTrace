@@ -1,0 +1,83 @@
+{
+  "checkpoint": "exp7_option_c_stage2_seed42.pt",
+  "gradcam": {
+    "method": "gradcam",
+    "n_images": 100,
+    "fractions": [
+      0.0,
+      0.1,
+      0.2,
+      0.3,
+      0.5,
+      0.7,
+      0.9,
+      1.0
+    ],
+    "deletion_curve": [
+      0.997,
+      0.8176,
+      0.6918,
+      0.5739,
+      0.3554,
+      0.2582,
+      0.1404,
+      0.1436
+    ],
+    "insertion_curve": [
+      0.1436,
+      0.3802,
+      0.5068,
+      0.5763,
+      0.7934,
+      0.8938,
+      0.9502,
+      0.997
+    ],
+    "deletion_auc": 0.4378,
+    "insertion_auc": 0.7122,
+    "random_deletion_auc": 0.1071,
+    "random_insertion_auc": 0.1086,
+    "deletion_gain_over_random": -0.3307,
+    "insertion_gain_over_random": 0.6036
+  },
+  "vit_rollout": {
+    "method": "vit_rollout",
+    "n_images": 100,
+    "fractions": [
+      0.0,
+      0.1,
+      0.2,
+      0.3,
+      0.5,
+      0.7,
+      0.9,
+      1.0
+    ],
+    "deletion_curve": [
+      0.997,
+      0.8573,
+      0.7259,
+      0.6168,
+      0.4176,
+      0.293,
+      0.1186,
+      0.1436
+    ],
+    "insertion_curve": [
+      0.1436,
+      0.1399,
+      0.2389,
+      0.3489,
+      0.5942,
+      0.8195,
+      0.9512,
+      0.997
+    ],
+    "deletion_auc": 0.4678,
+    "insertion_auc": 0.5727,
+    "random_deletion_auc": 0.1071,
+    "random_insertion_auc": 0.1086,
+    "deletion_gain_over_random": -0.3607,
+    "insertion_gain_over_random": 0.4641
+  }
+}

@@ -1,0 +1,28 @@
+# Virtual environments & caches
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+
+# Datasets & large binary artifacts
+datasets/raw/
+datasets/processed/
+*.arrow
+*.parquet
+
+# Training artifacts & logs
+checkpoints/
+*.pt
+*.pth
+*.safetensors
+experiments/runs/
+experiments/tb/
+frontend/node_modules/
+frontend/dist/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/

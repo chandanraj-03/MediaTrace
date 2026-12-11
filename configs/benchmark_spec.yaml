@@ -1,0 +1,35 @@
+# Shared Option B & Option C Benchmark Contract
+benchmark_name: "genimage_clean_option_b_parity"
+data_root: "datasets/processed/genimage_clean"
+manifest_csv: "datasets/manifests/genimage_clean_manifest.csv"
+manifest_sha256: "datasets/manifests/genimage_clean_manifest.sha256"
+resolve_via: "rel_path"  # Ignores hardcoded Option B abs_path entries
+
+labels:
+  0: "REAL"
+  1: "AI-GENERATED"
+
+seen_generators:
+  - "ADM"
+  - "BigGAN"
+  - "Midjourney"
+  - "stable_diffusion_v_1_4"
+
+unseen_generators:
+  - "stable_diffusion_v_1_5"
+  - "VQDM"
+  - "wukong"
+  - "glide"
+
+seeds:
+  - 42
+  - 123
+  - 2026
+
+evaluation:
+  threshold_policy: "val_youden_j_frozen"
+  calibration_bins: 15
+  bootstrap_samples: 1000
+  bootstrap_ci: 0.95
+  suspicious_accuracy_halt: 0.99
+  metadata_auc_alert: 0.65

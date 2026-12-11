@@ -1,0 +1,99 @@
+{
+  "python_version": "3.12.12",
+  "python_executable": "D:\\fake02_vit\\.venv\\Scripts\\python.exe",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "torch_version": "2.14.1+cu126",
+  "timm_version": "1.0.31",
+  "cuda_available": true,
+  "cuda_runtime_version": "12.6",
+  "cudnn_version": 91002,
+  "system_memory": {
+    "total_gb": 15.65,
+    "available_gb": 4.11
+  },
+  "disk_usage": {
+    "D:\\": {
+      "total_gb": 202.62,
+      "free_gb": 139.02
+    },
+    "C:\\": {
+      "total_gb": 272.54,
+      "free_gb": 18.83
+    }
+  },
+  "dataset_paths": {
+    "manifest_exists": true,
+    "processed_root_exists": true
+  },
+  "vram_benchmarks": [
+    {
+      "model": "ResNet50",
+      "batch_size": 4,
+      "params_millions": 23.51,
+      "peak_allocated_mb": 353.9,
+      "peak_reserved_mb": 382.0,
+      "mean_step_ms": 360.0
+    },
+    {
+      "model": "ViT-Tiny",
+      "batch_size": 4,
+      "params_millions": 5.52,
+      "peak_allocated_mb": 160.2,
+      "peak_reserved_mb": 176.0,
+      "mean_step_ms": 85.5
+    },
+    {
+      "model": "Spectral_RAPS_CNN",
+      "batch_size": 4,
+      "params_millions": 0.39,
+      "peak_allocated_mb": 202.5,
+      "peak_reserved_mb": 242.0,
+      "mean_step_ms": 219.2
+    },
+    {
+      "model": "OptionC_Combined_3Branch",
+      "batch_size": 4,
+      "params_millions": 30.2,
+      "peak_allocated_mb": 609.0,
+      "peak_reserved_mb": 738.0,
+      "mean_step_ms": 145.5
+    },
+    {
+      "model": "ResNet50",
+      "batch_size": 8,
+      "params_millions": 23.51,
+      "peak_allocated_mb": 522.6,
+      "peak_reserved_mb": 540.0,
+      "mean_step_ms": 60.1
+    },
+    {
+      "model": "ViT-Tiny",
+      "batch_size": 8,
+      "params_millions": 5.52,
+      "peak_allocated_mb": 236.3,
+      "peak_reserved_mb": 270.0,
+      "mean_step_ms": 41.8
+    },
+    {
+      "model": "Spectral_RAPS_CNN",
+      "batch_size": 8,
+      "params_millions": 0.39,
+      "peak_allocated_mb": 384.2,
+      "peak_reserved_mb": 496.0,
+      "mean_step_ms": 43.8
+    },
+    {
+      "model": "OptionC_Combined_3Branch",
+      "batch_size": 8,
+      "params_millions": 30.2,
+      "peak_allocated_mb": 1267.4,
+      "peak_reserved_mb": 1334.0,
+      "mean_step_ms": 106.7
+    }
+  ],
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+    "total_vram_mb": 6143.5,
+    "compute_capability": "8.6"
+  }
+}

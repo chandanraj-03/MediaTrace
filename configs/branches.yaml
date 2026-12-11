@@ -1,0 +1,42 @@
+# Branch & Hardware Budget Configuration (RTX 3050 6GB VRAM)
+hardware:
+  device: "cuda"
+  fp16_amp: true
+  physical_batch_size: 16
+  effective_batch_size: 32
+  num_workers: 2
+  persistent_workers: true
+  pin_memory: true
+  vram_safety_ceiling_mb: 5120
+
+branches:
+  projection_dim: 256
+  l2_normalize_before_fusion: true
+
+  cnn:
+    backbone: "resnet50"
+    weights: "IMAGENET1K_V2"
+    raw_dim: 2048
+    freeze_bn_below_batch: 32
+    gradcam_target_layer: "layer4[-1]"
+    lr: 1.0e-4
+    weight_decay: 1.0e-4
+
+  vit:
+    backbone: "vit_tiny_patch16_224"
+    pretrained: true
+    raw_dim: 192
+    drop_path_rate: 0.1
+    lr: 2.0e-5
+    weight_decay: 0.05
+
+  frequency:
+    norm_type: "group_norm"
+    conv_channels: [32, 64, 128, 192]
+    raps_hidden_dim: 64
+    lr: 3.0e-4
+    weight_decay: 1.0e-4
+
+fusion_head:
+  hidden_dim: 256
+  dropout: 0.3

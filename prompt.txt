@@ -1,0 +1,404 @@
+# Project: MediaTrace — Option C (CNN + Vision Transformer + Frequency Analysis)
+
+Act as a senior AI/ML engineer, deep learning researcher, and computer vision specialist.
+
+Help me develop **Option C of MediaTrace**, an AI-powered image-forensics system that detects whether an image is REAL or AI-GENERATED using three complementary feature-extraction branches:
+
+1. CNN — Local visual feature extraction.
+2. Vision Transformer (ViT) — Global visual feature extraction.
+3. Frequency Analysis — Frequency-domain feature extraction using FFT.
+
+The objective is to investigate whether combining CNN, Transformer and frequency-domain features improves detection accuracy, robustness and generalization compared with simpler architectures.
+
+This is a research prototype, so prioritize experimental reliability, reproducibility and measurable performance.
+
+## 1. Project Objective
+
+Build a multimodal-feature image classification architecture (not multimodal image/audio/video) that analyzes an input image through three parallel branches.
+
+**CNN branch:**
+- Detect local textures, edges, patterns and visual artifacts.
+- Use pretrained ResNet50.
+
+**Vision Transformer branch:**
+- Capture global visual relationships and long-range dependencies.
+- Use a lightweight pretrained Vision Transformer, preferably ViT-Tiny.
+- Avoid ViT-Base or large Transformer models because of hardware constraints.
+
+**Frequency analysis branch:**
+- Analyze frequency-domain patterns using 2D Fast Fourier Transform.
+- Identify potentially useful spectral characteristics and artifacts.
+
+Combine all three feature representations using feature fusion and classify the image as:
+
+- REAL
+- AI-GENERATED
+
+The application should display prediction confidence, visual explanations and frequency-domain analysis.
+
+## 2. Proposed Architecture
+
+Implement the following architecture:
+
+**Input Image**
+↓
+**Image Preprocessing**
+↓
+Three parallel branches:
+
+### Branch A: CNN Feature Extraction
+
+Use pretrained ResNet50.
+
+Implementation:
+- Load pretrained ImageNet weights.
+- Remove the original classification layer.
+- Extract feature embeddings.
+- Fine-tune for binary image classification.
+- Apply appropriate normalization.
+- Use Grad-CAM for visual explanation.
+
+The CNN should focus on local image characteristics such as texture inconsistencies, edges and potential generation artifacts.
+
+### Branch B: Vision Transformer Feature Extraction
+
+Use a lightweight pretrained Vision Transformer, preferably ViT-Tiny.
+
+Implementation:
+- Load pretrained weights.
+- Adapt the classification head for binary classification or extract the CLS-token representation.
+- Extract global visual embeddings.
+- Fine-tune carefully using a low learning rate.
+- Apply suitable regularization.
+- Keep the Transformer architecture lightweight.
+
+The ViT should learn global image relationships and long-range visual dependencies that may complement CNN features.
+
+Do not train a large Vision Transformer from scratch.
+
+### Branch C: Frequency-Domain Analysis
+
+Implement frequency analysis using FFT.
+
+Steps:
+- Convert the input image into an appropriate representation.
+- Apply 2D Fast Fourier Transform.
+- Apply fftshift to center the zero-frequency component.
+- Calculate the log magnitude spectrum.
+- Extract meaningful frequency-domain features.
+- Use a lightweight CNN or feature extraction module to process the frequency representation.
+
+Keep the frequency branch independent so it can be tested and evaluated separately.
+
+## 3. Feature Fusion Architecture
+
+Combine the three feature branches.
+
+Proposed architecture:
+
+CNN feature vector
++
+ViT feature vector
++
+FFT feature vector
+↓
+Feature concatenation
+↓
+Feature projection / normalization
+↓
+Fully connected layers
+↓
+Dropout
+↓
+Binary classification head
+↓
+REAL / AI-GENERATED
+
+Important:
+- Ensure feature dimensions are compatible.
+- Normalize feature representations before fusion where appropriate.
+- Experiment with simple concatenation before introducing complicated attention-based fusion.
+- Keep the fusion module modular.
+- Avoid unnecessary model complexity.
+
+Evaluate whether each branch contributes useful information.
+
+## 4. Dataset Requirements
+
+Use suitable and legally accessible image-forensics datasets containing real and AI-generated images.
+
+Investigate:
+- GenImage
+- CIFAKE
+- Other suitable real-versus-AI-generated image datasets.
+
+Before training:
+- Verify dataset access and licensing.
+- Inspect labels and class distribution.
+- Remove corrupted files.
+- Detect duplicate and near-duplicate images.
+- Create reproducible train, validation and test splits.
+- Avoid data leakage.
+- Keep at least one generator family completely unseen during training where dataset availability permits.
+
+Use the same dataset, preprocessing and data splits planned for Option B so that both prototypes can be compared fairly.
+
+Do not assume random image-level splitting provides reliable cross-generator generalization.
+
+## 5. Hardware and Training Constraints
+
+My development hardware:
+
+- GPU: NVIDIA RTX 3050, 6GB VRAM
+- RAM: 16GB
+- Operating System: Windows
+- Framework: PyTorch
+
+Optimize the architecture for this hardware.
+
+Initial configuration:
+- Input resolution: 224 × 224
+- Physical batch size: Start at 2–4
+- Mixed precision training (FP16)
+- Gradient accumulation
+- AdamW optimizer
+- Initial learning rate: Tune separately for each branch
+- Early stopping
+- DataLoader workers: Start with 2
+- Pretrained weights for all branches where available.
+
+Hardware optimization:
+- Train branches individually before full fusion.
+- Freeze pretrained backbones initially if necessary.
+- Gradually unfreeze selected layers.
+- Train models sequentially rather than simultaneously.
+- Precompute and cache FFT representations where practical.
+- Use gradient checkpointing if supported and necessary.
+- Monitor GPU memory and training time.
+- Save checkpoints after each experiment.
+
+If the complete three-branch model exceeds 6GB VRAM, reduce batch size, freeze selected layers or use gradient accumulation before making larger architectural compromises.
+
+Do not silently remove a branch to make training work. Record any architectural changes.
+
+## 6. Training Experiments
+
+Develop and evaluate the following experiments independently:
+
+Experiment 1: CNN only (ResNet50).
+
+Experiment 2: ViT only (ViT-Tiny).
+
+Experiment 3: Frequency analysis only.
+
+Experiment 4: CNN + ViT.
+
+Experiment 5: CNN + Frequency Analysis.
+
+Experiment 6: ViT + Frequency Analysis.
+
+Experiment 7: CNN + ViT + Frequency Analysis (complete Option C).
+
+This experiment structure will help determine which components contribute to performance.
+
+Use consistent:
+- Dataset splits.
+- Image preprocessing.
+- Evaluation conditions.
+- Random seeds where practical.
+- Training and validation procedures.
+
+## 7. Evaluation Metrics
+
+Evaluate every experiment using:
+
+- Accuracy
+- Precision
+- Recall
+- F1-score
+- ROC-AUC
+- Confusion matrix
+- Inference time
+- GPU memory consumption
+- Model parameter count
+
+Also evaluate:
+- JPEG compression robustness.
+- Image resizing robustness.
+- Mild noise robustness.
+- Cropping robustness.
+- Generalization to an unseen AI image-generator family.
+
+Save all results in CSV or JSON format for later comparison with Option B.
+
+Do not fabricate or estimate experimental results.
+
+## 8. Explainability
+
+Implement separate visual explanations for each branch.
+
+**CNN:**
+- Grad-CAM heatmaps showing influential image regions.
+
+**ViT:**
+- Attention visualization or suitable token attribution.
+- Clearly explain the limitations of attention maps.
+
+**Frequency:**
+- FFT magnitude spectrum.
+- Visualize frequency-domain patterns.
+
+**Combined result:**
+Display:
+- Original uploaded image.
+- CNN Grad-CAM.
+- ViT attention visualization.
+- FFT magnitude spectrum.
+- Final prediction and confidence.
+
+Do not claim these visualizations prove that a particular region or frequency pattern is the cause of an AI-generated image.
+
+## 9. Application Interface
+
+Develop a modern, responsive interface.
+
+Features:
+- Image upload.
+- Image preview.
+- Analyze button.
+- REAL / AI-GENERATED prediction.
+- Confidence score.
+- CNN heatmap.
+- ViT attention visualization.
+- FFT frequency visualization.
+- Basic image metadata.
+- Downloadable analysis report.
+
+Backend:
+- Python
+- PyTorch
+- FastAPI
+
+Frontend:
+- React
+- Modern responsive UI
+
+Keep the ML architecture separate from the API and frontend.
+
+## 10. Suggested Project Structure
+
+MediaTrace_Option_C/
+- datasets/
+- configs/
+- models/
+  - cnn_branch.py
+  - vit_branch.py
+  - frequency_branch.py
+  - fusion_model.py
+  - classification_head.py
+- preprocessing/
+  - image_preprocessing.py
+  - fft_processing.py
+- training/
+  - train_cnn.py
+  - train_vit.py
+  - train_frequency.py
+  - train_fusion.py
+  - evaluate.py
+- explainability/
+  - gradcam.py
+  - vit_attention.py
+  - frequency_visualization.py
+- api/
+  - main.py
+- frontend/
+- experiments/
+- checkpoints/
+- reports/
+- configs/
+- requirements.txt
+- README.md
+
+## 11. Development Phases
+
+Do not implement everything in one step.
+
+**Phase 1 — Environment Setup**
+- Verify Python and PyTorch.
+- Verify CUDA and RTX 3050 availability.
+- Test GPU memory.
+- Create project structure.
+
+**Phase 2 — Dataset Preparation**
+- Verify dataset access.
+- Inspect images and labels.
+- Prepare leakage-resistant splits.
+- Build preprocessing pipeline.
+
+**Phase 3 — Individual Branches**
+- Train ResNet50.
+- Train ViT-Tiny.
+- Implement and evaluate frequency-only analysis.
+
+**Phase 4 — Pairwise Fusion**
+- CNN + ViT.
+- CNN + Frequency.
+- ViT + Frequency.
+
+**Phase 5 — Complete Option C**
+- Combine all three feature branches.
+- Train the fusion model.
+- Evaluate its performance.
+
+**Phase 6 — Explainability**
+- Grad-CAM.
+- ViT attention visualization.
+- FFT spectrum visualization.
+
+**Phase 7 — Robustness and Generalization**
+- Compression tests.
+- Resizing tests.
+- Noise tests.
+- Cropping tests.
+- Unseen-generator evaluation.
+
+**Phase 8 — Application Development**
+- FastAPI backend.
+- React frontend.
+- Model integration.
+- Analysis report.
+
+**Phase 9 — Final Evaluation**
+- Save all experiment results.
+- Document limitations.
+- Prepare reproducible evaluation reports.
+
+## 12. Important Research Rules
+
+- Do not fabricate experimental results.
+- Do not assume Option C will outperform Option B.
+- Do not claim FFT uniquely identifies AI-generated images.
+- Do not train large models from scratch.
+- Prevent data leakage.
+- Maintain reproducible experiments.
+- Record training time, inference time and GPU memory.
+- Clearly document architecture changes and failed experiments.
+- Treat confidence scores as model estimates, not guaranteed probabilities.
+- Do not expand the implementation to video or audio.
+
+## Expected Deliverable
+
+A complete working Option C prototype that:
+
+1. Accepts an image.
+2. Extracts CNN visual features.
+3. Extracts ViT global visual features.
+4. Extracts frequency-domain features.
+5. Combines all three branches.
+6. Predicts REAL or AI-GENERATED.
+7. Displays confidence and visual explanations.
+8. Produces reproducible evaluation results.
+
+**First task:** Inspect my development environment, verify CUDA compatibility with my NVIDIA RTX 3050 6GB GPU, and create the initial project structure. Do not start model training until environment and dataset preparation are verified.
+
+Build this as a research prototype suitable for a six-month B.Tech final-year project.

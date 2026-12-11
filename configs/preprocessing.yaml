@@ -1,0 +1,26 @@
+# Dual-Stream Spatial + Frequency Preprocessing Specification
+spatial:
+  input_size: 224
+  eval_resize_short_edge: 256
+  imagenet_mean: [0.485, 0.456, 0.406]
+  imagenet_std: [0.229, 0.224, 0.225]
+  strip_exif: true
+
+frequency:
+  patch_size: 224
+  small_image_policy: "reflect_pad"  # Avoid bilinear/bicubic interpolation artifacts for <224 (e.g., BigGAN 128x128)
+  compute_on_gpu_after_augment: true
+  channels: "rgb_plus_luminance"     # 4 channels: R, G, B, Y
+  subtract_spatial_mean: true
+  window: "hann2d"
+  fft_norm: "ortho"
+  log_transform: "log1p_abs"
+  per_sample_zscore: true
+  raps_bins: 112
+
+robustness_eval:
+  jpeg_qualities: [90, 70, 50, 30]
+  resize_scales: [0.75, 0.50, 0.25]
+  resize_interpolations: ["bilinear", "bicubic"]
+  gaussian_noise_sigmas: [0.01, 0.03, 0.05]
+  center_crop_fractions: [0.90, 0.75, 0.50]
