@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import random
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,6 +49,13 @@ def _compute_uniform_indices(total_frames: int, num_frames: int) -> list[int]:
     return unique
 
 
+def _sample_indices(total: int, count: int, jitter: bool) -> list[int]:
+    if not jitter:
+        return _compute_uniform_indices(total, count)
+    n = min(total, count)
+    return [random.randrange(i * total // n, (i + 1) * total // n) for i in range(n)]
+
+
 def _bgr_to_pil_rgb(frame_bgr: np.ndarray) -> Image.Image:
     h, w = frame_bgr.shape[:2]
     if w <= 0 or h <= 0 or (w * h) > MAX_VIDEO_FRAME_PIXELS:
@@ -59,6 +67,7 @@ def _bgr_to_pil_rgb(frame_bgr: np.ndarray) -> Image.Image:
 def extract_video_frames_from_path(
     video_path: Path | str,
     num_frames: int = DEFAULT_VIDEO_NUM_FRAMES,
+    *, jitter: bool = False,
 ) -> tuple[list[SampledFrame], dict[str, Any]]:
     """Decode `num_frames` uniformly spaced RGB frames and metadata from a video file path."""
     path = Path(video_path)
@@ -77,7 +86,7 @@ def extract_video_frames_from_path(
         actual_total_frames = reported_frames
 
         if reported_frames > 0:
-            indices = _compute_uniform_indices(reported_frames, num_frames)
+            indices = _sample_indices(reported_frames, num_frames, jitter)
             for idx in indices:
                 cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
                 ok, frame = cap.read()
@@ -92,29 +101,33 @@ def extract_video_frames_from_path(
 
         # Fallback to sequential scan when container lacks frame index or seeking failed
         if not sampled:
-            cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-            decoded: list[tuple[int, float, np.ndarray]] = []
-            idx = 0
-            while idx < _SEQUENTIAL_DECODE_CAP:
-                ok, frame = cap.read()
-                if not ok or frame is None:
-                    break
-                pos_msec = float(cap.get(cv2.CAP_PROP_POS_MSEC) or 0.0)
-                ts = pos_msec / 1000.0 if pos_msec > 0.0 else (idx / fps if fps > 0.0 else 0.0)
-                decoded.append((idx, ts, frame))
-                idx += 1
-
-            if not decoded:
+            # Count, reopen and decode selected frames. Never buffer hundreds of HD frames.
+            cap.release()
+            cap = cv2.VideoCapture(str(path))
+            count = 0
+            while count < _SEQUENTIAL_DECODE_CAP and cap.grab():
+                count += 1
+            if not count:
                 raise ValueError("Could not decode any video frames from file.")
-
-            actual_total_frames = max(actual_total_frames, len(decoded))
-            pick_positions = _compute_uniform_indices(len(decoded), num_frames)
-            for pos in pick_positions:
-                f_idx, ts, frame = decoded[pos]
-                pil_img = _bgr_to_pil_rgb(frame)
-                if width <= 0 or height <= 0:
-                    width, height = pil_img.size
-                sampled.append(SampledFrame(frame_index=f_idx, timestamp_sec=round(ts, 3), image=pil_img))
+            cap.release()
+            cap = cv2.VideoCapture(str(path))
+            actual_total_frames = max(actual_total_frames, count)
+            selected = set(_sample_indices(count, num_frames, jitter))
+            for idx in range(count):
+                if not cap.grab():
+                    break
+                if idx not in selected:
+                    continue
+                ok, frame = cap.retrieve()
+                if not ok or frame is None:
+                    continue
+                img = _bgr_to_pil_rgb(frame)
+                width, height = img.size
+                ms = float(cap.get(cv2.CAP_PROP_POS_MSEC) or 0.0)
+                ts = ms / 1000 if ms > 0 else (idx / fps if fps > 0 else 0.0)
+                sampled.append(SampledFrame(idx, round(ts, 3), img))
+            if not sampled:
+                raise ValueError("Could not retrieve any sampled frames.")
 
         duration_sec: float | None = None
         if fps > 0.0 and actual_total_frames > 0:

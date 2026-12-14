@@ -11,9 +11,9 @@ function isVideoFile(file) {
 export default function App() {
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
-  const [numFrames, setNumFrames] = useState(12);
-  const [aggregation, setAggregation] = useState("mean_logit");
-  const [cropMode, setCropMode] = useState("multi_crop");
+  const [numFrames, setNumFrames] = useState(16);
+  const [aggregation, setAggregation] = useState("auto");
+  const [cropMode, setCropMode] = useState("center");
   const [dragOver, setDragOver] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -26,7 +26,10 @@ export default function App() {
   useEffect(() => {
     fetch(`${API_BASE}/health`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setHealth(d))
+      .then((d) => {
+        setHealth(d);
+        // Leave Option C selected so an installed specialist cannot bypass new adapted weights.
+      })
       .catch(() => setHealth(null));
   }, []);
 
@@ -41,6 +44,7 @@ export default function App() {
     setError("");
     setResult(null);
     if (previewUrl) URL.revokeObjectURL(previewUrl);
+    if (!isVideoFile(selected) && cropMode === "multi_crop") setCropMode("center");
     setFile(selected);
     setPreviewUrl(URL.createObjectURL(selected));
   };
@@ -54,7 +58,7 @@ export default function App() {
       form.append("file", file);
       const params = selectedIsVideo
         ? `?num_frames=${numFrames}&aggregation=${encodeURIComponent(aggregation)}&crop_mode=${encodeURIComponent(cropMode)}`
-        : "";
+        : `?crop_mode=${encodeURIComponent(cropMode === "multi_crop" ? "region" : cropMode)}`;
       const resp = await fetch(`${API_BASE}/api/v1/analyze${params}`, {
         method: "POST",
         body: form,
@@ -78,7 +82,7 @@ export default function App() {
       form.append("file", file);
       const videoParams = selectedIsVideo
         ? `&num_frames=${numFrames}&aggregation=${encodeURIComponent(aggregation)}&crop_mode=${encodeURIComponent(cropMode)}`
-        : "";
+        : `&crop_mode=${encodeURIComponent(cropMode === "multi_crop" ? "region" : cropMode)}`;
       const resp = await fetch(
         `${API_BASE}/api/v1/report?report_format=${format}${videoParams}`,
         {
@@ -106,7 +110,7 @@ export default function App() {
         {
           key: "original_224",
           title: "Preprocessed Spatial Input (224x224)",
-          desc: "EXIF-stripped RGB image center-cropped for ResNet50 and ViT-Tiny.",
+          desc: "Representative Option C spatial input. In human-specialist mode the panels are an independent Option C examination.",
         },
         {
           key: "cnn_gradcam",
@@ -188,45 +192,48 @@ export default function App() {
             </div>
           )}
 
+          <div className="video-options">
+            <label>
+              Detection profile
+              <select value={cropMode} disabled={loading || (selectedIsVideo && aggregation === "temporal")}
+                onChange={(e) => { setCropMode(e.target.value); setResult(null); }}>
+                {health?.human_model_loaded && <option value="human">Human-focused (face-trained specialist)</option>}
+                <option value="center">General — Option C (validated center)</option>
+                <option value="region">Expanded region scan (experimental)</option>
+                {selectedIsVideo && <option value="multi_crop">Legacy five-crop scan</option>}
+              </select>
+            </label>
+          </div>
           {selectedIsVideo && (
             <div className="video-options">
               <label>
                 Sampled Frames (Group Size)
                 <select
                   value={numFrames}
-                  onChange={(e) => setNumFrames(Number(e.target.value))}
+                  onChange={(e) => { setNumFrames(Number(e.target.value)); setResult(null); }}
                   disabled={loading}
                 >
                   <option value={8}>8 frames</option>
-                  <option value={12}>12 frames (Recommended)</option>
+                  <option value={12}>12 frames</option>
                   <option value={16}>16 frames</option>
                   <option value={24}>24 frames</option>
+                  <option value={32}>32 frames</option>
                 </select>
               </label>
               <label>
                 Group Aggregation
                 <select
                   value={aggregation}
-                  onChange={(e) => setAggregation(e.target.value)}
+                  onChange={(e) => { setAggregation(e.target.value); if (e.target.value === "temporal") setCropMode("center"); setResult(null); }}
                   disabled={loading}
                 >
+                  <option value="auto">Auto (temporal for Option C when available)</option>
                   {health?.temporal_model_loaded && (
                     <option value="temporal">Temporal Attention Head</option>
                   )}
-                  <option value="mean_logit">Mean Logit (Recommended)</option>
+                  <option value="mean_logit">Mean Logit (Frame Analysis)</option>
                   <option value="max_prob">Max AI Probability</option>
                   <option value="majority_vote">Majority Vote</option>
-                </select>
-              </label>
-              <label>
-                Spatial Coverage
-                <select
-                  value={cropMode}
-                  onChange={(e) => setCropMode(e.target.value)}
-                  disabled={loading || aggregation === "temporal"}
-                >
-                  <option value="multi_crop">5-Crop Full Frame (Recommended)</option>
-                  <option value="center">Center Crop Only</option>
                 </select>
               </label>
             </div>
@@ -269,8 +276,17 @@ export default function App() {
                 {result.prediction}
               </div>
               <div>
-                Calibrated Confidence: <strong>{(result.confidence * 100).toFixed(2)}%</strong>
+                {result.calibration_scope?.includes("unvalidated") ? "Provisional model score" : "Calibrated chosen-class score"}: <strong>{(result.confidence * 100).toFixed(2)}%</strong>
               </div>
+              <p style={{color: "var(--muted)", fontSize: "0.85rem"}}>{result.primary_model} · {result.analysis_mode}</p>
+              {result.secondary_assessment && (
+                <div style={{border: "1px solid var(--muted)", padding: 10, margin: "10px 0", borderRadius: 8}}>
+                  <strong>Independent model check: {result.secondary_assessment.prediction}</strong>
+                  <div style={{fontSize: "0.84rem"}}>{result.secondary_assessment.model} — raw AI score {(result.secondary_assessment.ai_probability_raw * 100).toFixed(2)}%, threshold {(result.secondary_assessment.decision_threshold * 100).toFixed(2)}%.</div>
+                  {result.secondary_assessment.prediction !== result.prediction && <div style={{fontSize: "0.84rem", color: "var(--muted)"}}>Models disagree. Treat this result as uncertain, not proof of authenticity or AI generation.</div>}
+                </div>
+              )}
+              {result.region_evidence?.length > 0 && <details><summary>Region scores ({result.region_evidence.length} views)</summary>{result.region_evidence.map((r) => <div key={r.name} style={{fontSize: "0.84rem"}}>{r.name}: logit {r.raw_logit.toFixed(3)} {r.is_representative ? "(shown)" : ""}</div>)}</details>}
               <div className="meter-track">
                 <div
                   className={`meter-fill ${isFake ? "fake" : "real"}`}

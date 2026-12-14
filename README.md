@@ -2,6 +2,10 @@
 
 Multi-branch media forensics system classifying images and videos as `REAL` or `AI-GENERATED` by combining spatial, global-attention, and frequency-domain cues with visual explainability and calibrated confidence reporting.
 
+## GPU server training
+
+Use [SERVER_TRAINING.md](SERVER_TRAINING.md) for the image and video commands, CSV layout, validation checks, epoch recovery and deployment. The server trainers use the original Option C checkpoint, support separate human-only manifests with GenImage replay and save adapted weights separately. Option C is the default UI selection so the older human specialist cannot silently replace the new weights.
+
 ## Architecture
 
 ### Image Forensics (`MediaTraceModel`)
@@ -13,6 +17,35 @@ Multi-branch media forensics system classifying images and videos as `REAL` or `
 ### Video Forensics (`MediaTraceVideoModel`)
 - Uniformly samples frames from uploaded or manifest-indexed video clips (`.mp4`, `.webm`, `.mov`, `.avi`, `.mkv`).
 - Supports both frame-level aggregation (`mean_logit`, `max_prob`, `majority_vote`) with `center` or `multi_crop` evaluation and learned **temporal modeling** (`temporal` mode) via `TemporalAttentionPool` and inter-frame feature-difference cues.
+
+### Human-focused mode (December 2026)
+
+MediaTrace now supports an independent, previously trained **CNN + FFT human specialist** from the local Option B multidomain experiment, alongside the original three-branch Option C model. The specialist can be selected in the UI for human images/videos (or via `crop_mode=human`). General images should use `center` (Option C). Each image result also reports the other model's independent score; conflicting results are not resolved by an invented weighted average. In specialist mode the displayed heatmaps come from **Option C**, not the specialist's decision. Human-focused video mode aggregates sampled human-specialist frame scores; it is **not** a trained temporal detector.
+
+The archived specialist face validation logs (1,440 samples) set the raw threshold and temperature. On its archived held-out face test predictions (3,947 samples), switching from the original mixed-domain threshold of 0.34 to the face-only validation threshold of 0.01 changed AI recall from **47.89% to 69.08%** and accuracy from **70.33% to 71.09%**. Real-image false positives increased from 136/1,961 (6.94%) to 527/1,961 (26.87%). These are recomputed historical scores, not newly tested modern-human or video performance. The checkpoint was imported with a strict state-dict check and its profile is bound to its SHA-256 digest. See [human expert profile](reports/human_expert_profile.json).
+
+`crop_mode=region` performs center + up to four portrait/landscape/square-aware native-region views, plus up to two face proposals if an optional OpenCV Haar cascade XML is configured via `MEDIATRACE_FACE_CASCADE`. Without XML it uses geometry, not face detection. The FFT input is cropped from native pixels. Region mode is experimental: a deterministic 720-image GenImage sample found unseen-generator recall of 79.17% versus 85.00% for center, so it is not the general default. Its separate validation profile is recorded in [region evaluation](reports/region_evaluation.json). Re-run `scripts/evaluate_region_views.py` when changing the checkpoint or cascade.
+
+The specialist weights are local (ignored by Git); to restore them from the earlier project:
+
+```powershell
+.venv\Scripts\python.exe scripts\import_human_expert.py --source D:\fake01_cnn
+```
+
+For true Option C adaptation, restore the original labeled human image files or supply your own audited multidomain manifest (fully generated images and real images, both classes in train/val/test_face; group identities and generator/source families across splits). The old manifest currently points to the missing `D:\fake01_cnn\Dataset` folder. Train on a balanced mixture of human and general data with consistent class-independent compression/resize augmentation, and evaluate the two domains separately:
+
+```powershell
+.venv\Scripts\python.exe training\finetune_human.py --human-root D:\path\to\face_dataset --batch-size 4
+$env:MEDIATRACE_CKPT = "checkpoints/option_c_human_adapted.pt"
+```
+
+The new checkpoint is saved separately with its validation threshold/temperature. For video, collect labeled real and fully generated human clips and use a manifest with held-out generator and subject/source groups (do not split frames from one clip across sets):
+
+```powershell
+.venv\Scripts\python.exe training\train_video.py --manifest-csv D:\path\to\video_manifest.csv --data-root D:\path\to\videos --init-ckpt checkpoints\option_c_human_adapted.pt --batch-size 1 --num-frames 8 --grad-accum 8
+```
+
+Restart the API after importing/training any checkpoint. Auto video aggregation selects a trained temporal checkpoint when loaded in general mode; otherwise it explicitly uses image-trained frame scores. No trained temporal video checkpoint is currently available. No image or video verdict constitutes proof of authenticity.
 
 ## Hardware & Environment Target
 
@@ -83,7 +116,7 @@ npm run dev
 
 ### API Endpoints & Upload Limits
 - `GET /health` — Model, checkpoint, device, active branches, and temporal model readiness status.
-- `POST /api/v1/analyze` — Analyzes an uploaded **image** (`JPEG`, `PNG`, `WEBP`, up to `10 MB`, `<= 40M` pixels, EXIF stripped) or **video** (`.mp4`, `.webm`, `.mov`, `.avi`, `.mkv`, up to `50 MB`). Video requests accept `num_frames` (`1–32`, default `12`), `aggregation` (`mean_logit`, `max_prob`, `majority_vote`, `temporal`), and `crop_mode` (`center`, `multi_crop`).
+- `POST /api/v1/analyze` - Analyzes an uploaded **image** (`JPEG`, `PNG`, `WEBP`, up to `10 MB`, `<= 40M` pixels, EXIF stripped) or **video** (`.mp4`, `.webm`, `.mov`, `.avi`, `.mkv`, up to `50 MB`). `crop_mode` supports `center` (default), `human`, `region`, or legacy video-only `multi_crop`. Video requests accept `num_frames` (`1-32`, default `12`), `aggregation` (`auto`, `mean_logit`, `max_prob`, `majority_vote`, `temporal`). Video frame aggregation is explicitly marked unvalidated unless the temporal model is used.
 - `POST /api/v1/report` — Runs analysis and exports a downloadable `html` or `json` forensic report.
 
 Environment overrides: `MEDIATRACE_CKPT` (image checkpoint path) and `MEDIATRACE_VIDEO_CKPT` (optional temporal video checkpoint path).

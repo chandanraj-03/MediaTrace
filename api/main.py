@@ -35,14 +35,15 @@ Image.MAX_IMAGE_PIXELS = 40_000_000
 
 def _resolve_default_pipeline_config() -> dict[str, Any]:
     """Load default checkpoint, threshold, and temperature from saved Phase 5/7 artifacts."""
-    ckpt = Path(os.environ.get("MEDIATRACE_CKPT", ROOT / "checkpoints" / "exp7_option_c_stage2_seed42.pt"))
+    default_ckpt = ROOT / "checkpoints" / "exp7_option_c_stage2_seed42.pt"
+    ckpt = Path(os.environ.get("MEDIATRACE_CKPT", default_ckpt))
     video_ckpt = Path(os.environ.get("MEDIATRACE_VIDEO_CKPT", ROOT / "checkpoints" / "mediatrace_video.pt"))
     metrics_json = ROOT / "experiments" / "runs" / "exp7_option_c_stage2_seed42" / "metrics.json"
     raps_npz = ROOT / "reports" / "real_raps_baseline.npz"
 
     threshold = 0.5
     temperature = 1.0
-    if metrics_json.is_file():
+    if ckpt.resolve() == default_ckpt.resolve() and metrics_json.is_file():
         data = json.loads(metrics_json.read_text(encoding="utf-8"))
         threshold = float(data.get("val_threshold", 0.5))
         temperature = float(data.get("temperature", 1.0))
@@ -53,6 +54,10 @@ def _resolve_default_pipeline_config() -> dict[str, Any]:
         "threshold": threshold,
         "temperature": temperature,
         "real_raps_npz": raps_npz if raps_npz.is_file() else None,
+        "region_profile": Path(os.environ.get("MEDIATRACE_REGION_PROFILE", ROOT / "reports" / "region_evaluation.json")),
+        "face_cascade": Path(os.environ["MEDIATRACE_FACE_CASCADE"]) if os.environ.get("MEDIATRACE_FACE_CASCADE") else None,
+        "human_ckpt_path": Path(os.environ.get("MEDIATRACE_HUMAN_CKPT", ROOT / "checkpoints" / "mediatrace_human_expert.pt")),
+        "human_profile": Path(os.environ.get("MEDIATRACE_HUMAN_PROFILE", ROOT / "reports" / "human_expert_profile.json")),
     }
 
 
@@ -155,6 +160,10 @@ def create_app(pipeline_override: ExplainabilityPipeline | None = None) -> FastA
             temperature=cfg["temperature"],
             real_raps_npz=cfg["real_raps_npz"],
             video_ckpt_path=cfg["video_ckpt_path"],
+            region_profile=cfg["region_profile"],
+            face_cascade=cfg["face_cascade"],
+            human_ckpt_path=cfg["human_ckpt_path"],
+            human_profile=cfg["human_profile"],
         )
         return state["pipeline"]
 
@@ -166,18 +175,21 @@ def create_app(pipeline_override: ExplainabilityPipeline | None = None) -> FastA
             cfg = _resolve_default_pipeline_config()
             loaded = Path(cfg["ckpt_path"]).is_file()
             temporal_loaded = cfg["video_ckpt_path"] is not None
+            human_loaded = cfg["human_ckpt_path"].is_file() and cfg["human_profile"].is_file()
             ckpt_name = Path(cfg["ckpt_path"]).name
             device_str = "cuda" if torch.cuda.is_available() else "cpu"
             branches = ["cnn", "vit", "frequency"]
         else:
             ckpt_name = state["ckpt_name"] or "loaded"
             temporal_loaded = pipe.video_model is not None
+            human_loaded = pipe.human_model is not None
             device_str = str(pipe.device)
             branches = list(pipe.active_branches)
         return HealthResponse(
             status="ok",
             model_loaded=loaded,
             temporal_model_loaded=temporal_loaded,
+            human_model_loaded=human_loaded,
             checkpoint=ckpt_name,
             device=device_str,
             active_branches=branches,
@@ -206,16 +218,20 @@ def create_app(pipeline_override: ExplainabilityPipeline | None = None) -> FastA
             return meta, res
 
         clean_rgb, meta = _validate_and_decode_upload(raw, filename or "upload.jpg")
-        async with state["lock"]:
-            res = pipe.analyze_image(clean_rgb)
+        try:
+            async with state["lock"]:
+                # Preserve legacy image behavior for clients that previously supplied multi_crop (video-only).
+                res = pipe.analyze_image(clean_rgb, crop_mode="center" if crop_mode == "multi_crop" else crop_mode)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         return meta, res
 
     @app.post("/api/v1/analyze", response_model=AnalysisResponse)
     async def analyze(
         file: UploadFile = File(...),
         num_frames: int = Query(DEFAULT_VIDEO_NUM_FRAMES, ge=1, le=MAX_VIDEO_NUM_FRAMES),
-        aggregation: str = Query("mean_logit", pattern="^(mean_logit|max_prob|majority_vote|temporal)$"),
-        crop_mode: str = Query("multi_crop", pattern="^(center|multi_crop)$"),
+        aggregation: str = Query("auto", pattern="^(auto|mean_logit|max_prob|majority_vote|temporal)$"),
+        crop_mode: str = Query("center", pattern="^(center|multi_crop|region|human)$"),
     ) -> AnalysisResponse:
         meta, res = await _run_media_analysis(
             file,
@@ -230,8 +246,8 @@ def create_app(pipeline_override: ExplainabilityPipeline | None = None) -> FastA
         file: UploadFile = File(...),
         report_format: str = Query("html", pattern="^(html|json)$"),
         num_frames: int = Query(DEFAULT_VIDEO_NUM_FRAMES, ge=1, le=MAX_VIDEO_NUM_FRAMES),
-        aggregation: str = Query("mean_logit", pattern="^(mean_logit|max_prob|majority_vote|temporal)$"),
-        crop_mode: str = Query("multi_crop", pattern="^(center|multi_crop)$"),
+        aggregation: str = Query("auto", pattern="^(auto|mean_logit|max_prob|majority_vote|temporal)$"),
+        crop_mode: str = Query("center", pattern="^(center|multi_crop|region|human)$"),
     ) -> Response:
         meta, res = await _run_media_analysis(
             file,

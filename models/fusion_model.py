@@ -32,12 +32,16 @@ class MediaTraceModel(nn.Module):
         vit_drop_path: float = 0.1,
         l2_normalize: bool = True,
         use_gradient_checkpointing: bool = False,
+        branch_dropout: float = 0.0,
     ) -> None:
         super().__init__()
         branches = tuple(active_branches)
         if not branches or any(b not in VALID_BRANCHES for b in branches):
             raise ValueError(f"active_branches must be a non-empty subset of {VALID_BRANCHES}, got {branches}")
 
+        if not 0 <= branch_dropout <= 1:
+            raise ValueError("branch_dropout must be in [0, 1]")
+        self.branch_dropout = branch_dropout
         self.active_branches = branches
         self.proj_dim = proj_dim
         self.l2_normalize = l2_normalize
@@ -96,7 +100,16 @@ class MediaTraceModel(nn.Module):
         """Return binary logits alongside per-branch normalized embeddings."""
         feats = self.extract_branch_features(x_spatial, x_freq)
         ordered = [feats[name] for name in VALID_BRANCHES if name in feats]
-        fused = torch.cat(ordered, dim=-1)
+        # Occasionally withhold one whole branch during image adaptation.
+        # Never drop all evidence or change the evaluation/checkpoint layout.
+        if self.training and self.branch_dropout and len(ordered) > 1:
+            features = torch.stack(ordered, dim=1)
+            selected = torch.randint(len(ordered), (len(features), 1), device=features.device)
+            drop = torch.rand_like(selected, dtype=torch.float32) < self.branch_dropout
+            mask = (torch.arange(len(ordered), device=features.device) == selected) & drop
+            fused = features.masked_fill(mask.unsqueeze(-1), 0).flatten(1)
+        else:
+            fused = torch.cat(ordered, dim=-1)
         logits = self.head(fused)
         return {"logits": logits, "branch_features": feats, "fused_features": fused}
 

@@ -9,6 +9,7 @@ class HealthResponse(BaseModel):
     status: str
     model_loaded: bool
     temporal_model_loaded: bool = False
+    human_model_loaded: bool = False
     checkpoint: str
     device: str
     active_branches: list[str]
@@ -57,3 +58,8 @@ class AnalysisResponse(BaseModel):
     representative_frame_index: int | None = None
     frame_results: list[FrameAnalysisItem] = Field(default_factory=list)
     model_version: str = Field(default="mediatrace-option-c-v1")
+    primary_model: str | None = None
+    analysis_mode: str | None = None
+    calibration_scope: str | None = None
+    region_evidence: list[dict] = Field(default_factory=list)
+    secondary_assessment: dict | None = None
