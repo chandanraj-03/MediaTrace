@@ -21,10 +21,13 @@ class TemporalAttentionPool(nn.Module):
         self.proj_u = nn.Linear(embed_dim, attn_dim)
         self.score = nn.Linear(attn_dim, 1)
 
-    def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    def forward(self, x: torch.Tensor, mask: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor]:
         # x: [B, T, D]
         gated = torch.tanh(self.proj_v(x)) * torch.sigmoid(self.proj_u(x))
-        weights = F.softmax(self.score(gated).squeeze(-1), dim=1)  # [B, T]
+        scores = self.score(gated).squeeze(-1)
+        if mask is not None:
+            scores = scores.masked_fill(~mask, -torch.inf)
+        weights = F.softmax(scores.float(), dim=1).to(x.dtype)
         pooled = torch.sum(x * weights.unsqueeze(-1), dim=1)  # [B, D]
         return pooled, weights
 
@@ -99,11 +102,20 @@ class MediaTraceVideoModel(nn.Module):
         self,
         x_spatial: torch.Tensor,
         x_freq: torch.Tensor,
+        frame_mask: torch.Tensor | None = None,
     ) -> dict[str, torch.Tensor]:
         """Run group-of-frames inference on `[B, T, 3, 224, 224]` inputs."""
         if x_spatial.ndim != 5 or x_freq.ndim != 5:
             raise ValueError(f"Expected 5D [B, T, C, H, W] tensors, got {x_spatial.shape} and {x_freq.shape}")
         bsz, steps, c, h, w = x_spatial.shape
+
+        if x_freq.shape != x_spatial.shape or not steps:
+            raise ValueError("Video streams must match and contain at least one frame.")
+        if frame_mask is not None:
+            if frame_mask.shape != (bsz, steps) or frame_mask.dtype != torch.bool:
+                raise ValueError("frame_mask must be boolean [B, T]")
+            if not frame_mask.any(dim=1).all():
+                raise ValueError("Each clip needs at least one valid frame.")
 
         details = self.backbone.forward_with_details(
             x_spatial.reshape(bsz * steps, c, h, w),
@@ -112,9 +124,14 @@ class MediaTraceVideoModel(nn.Module):
         frame_logits = details["logits"].reshape(bsz, steps, 1)  # type: ignore[union-attr]
         frame_feats = details["fused_features"].reshape(bsz, steps, -1)  # type: ignore[union-attr]
 
-        attn_feat, temporal_weights = self.temporal_pool(frame_feats)
+        attn_feat, temporal_weights = self.temporal_pool(frame_feats, frame_mask)
         if steps > 1:
-            temp_diff = torch.abs(frame_feats[:, 1:, :] - frame_feats[:, :-1, :]).mean(dim=1)
+            diff = (frame_feats[:, 1:] - frame_feats[:, :-1]).abs()
+            if frame_mask is None:
+                temp_diff = diff.mean(dim=1)
+            else:
+                valid_pairs = (frame_mask[:, 1:] & frame_mask[:, :-1]).unsqueeze(-1)
+                temp_diff = (diff * valid_pairs).sum(1) / valid_pairs.sum(1).clamp_min(1)
         else:
             temp_diff = torch.zeros_like(attn_feat)
 
@@ -128,5 +145,5 @@ class MediaTraceVideoModel(nn.Module):
             "temporal_weights": temporal_weights,
         }
 
-    def forward(self, x_spatial: torch.Tensor, x_freq: torch.Tensor) -> torch.Tensor:
-        return self.forward_with_details(x_spatial, x_freq)["logits"]
+    def forward(self, x_spatial: torch.Tensor, x_freq: torch.Tensor, frame_mask: torch.Tensor | None = None) -> torch.Tensor:
+        return self.forward_with_details(x_spatial, x_freq, frame_mask)["logits"]

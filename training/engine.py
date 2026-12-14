@@ -156,6 +156,7 @@ def train_model(
         n_samples = 0
         optimizer.zero_grad(set_to_none=True)
 
+        window_items = 0
         for step_idx, batch in enumerate(train_loader):
             x_sp = batch["x_spatial"].to(device, non_blocking=True)
             x_fq = batch["x_freq"].to(device, non_blocking=True)
@@ -164,20 +165,27 @@ def train_model(
             with torch.amp.autocast(device.type, enabled=use_amp and device.type == "cuda"):
                 logits = model(x_sp, x_fq)
                 loss = criterion(logits, y)
-                scaled_loss = loss / grad_accum_steps
+                window_items += y.size(0)
+                scaled_loss = loss * y.size(0) / grad_accum_steps
 
             scaler.scale(scaled_loss).backward()
 
             if (step_idx + 1) % grad_accum_steps == 0 or (step_idx + 1) == len(train_loader):
                 scaler.unscale_(optimizer)
+                for param in model.parameters():
+                    if param.grad is not None:
+                        param.grad.mul_(grad_accum_steps / window_items)
+                window_items = 0
                 torch.nn.utils.clip_grad_norm_(
                     [p for p in model.parameters() if p.requires_grad],
                     max_norm=1.0,
                 )
+                old_scale = scaler.get_scale()
                 scaler.step(optimizer)
                 scaler.update()
                 optimizer.zero_grad(set_to_none=True)
-                scheduler.step()
+                if scaler.get_scale() >= old_scale:
+                    scheduler.step()
 
             bsz = int(y.shape[0])
             running_loss += float(loss.detach()) * bsz

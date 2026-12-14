@@ -1,0 +1,109 @@
+{
+  "checkpoint": "exp7_option_c_stage2_seed42.pt",
+  "checkpoint_sha256": "edc584d6a16b661d5b83f776760525dff05ee4e9edd129fb66ae0c559115d2b8",
+  "manifest": "genimage_clean_manifest.csv",
+  "manifest_sha256": "7f83c92ac75fb883f13d3a7e733ce7748a555d0fd7f531751403d901b223ef03",
+  "face_cascade_sha256": null,
+  "per_class_generator": 30,
+  "local_weight": 0.5,
+  "val_threshold": 0.32880766800232897,
+  "temperature": 3.246874878897242,
+  "splits": {
+    "test_seen": {
+      "center": {
+        "n": 240,
+        "threshold": 0.0876,
+        "accuracy": 0.92083,
+        "precision": 0.9469,
+        "recall": 0.89167,
+        "f1": 0.91845,
+        "roc_auc": 0.97833,
+        "brier": 0.07025,
+        "ece": 0.07381,
+        "tn": 114,
+        "fp": 6,
+        "fn": 13,
+        "tp": 107
+      },
+      "region": {
+        "n": 240,
+        "threshold": 0.3288,
+        "accuracy": 0.92917,
+        "precision": 0.98131,
+        "recall": 0.875,
+        "f1": 0.92511,
+        "roc_auc": 0.98257,
+        "brier": 0.06925,
+        "ece": 0.07686,
+        "tn": 118,
+        "fp": 2,
+        "fn": 15,
+        "tp": 105
+      }
+    },
+    "test_unseen": {
+      "center": {
+        "n": 240,
+        "threshold": 0.0876,
+        "accuracy": 0.88333,
+        "precision": 0.91071,
+        "recall": 0.85,
+        "f1": 0.87931,
+        "roc_auc": 0.96299,
+        "brier": 0.10847,
+        "ece": 0.11105,
+        "tn": 110,
+        "fp": 10,
+        "fn": 18,
+        "tp": 102
+      },
+      "region": {
+        "n": 240,
+        "threshold": 0.3288,
+        "accuracy": 0.85833,
+        "precision": 0.91346,
+        "recall": 0.79167,
+        "f1": 0.84821,
+        "roc_auc": 0.95882,
+        "brier": 0.12586,
+        "ece": 0.13356,
+        "tn": 111,
+        "fp": 9,
+        "fn": 25,
+        "tp": 95
+      }
+    },
+    "val": {
+      "center": {
+        "n": 240,
+        "threshold": 0.0876,
+        "accuracy": 0.95,
+        "precision": 0.94262,
+        "recall": 0.95833,
+        "f1": 0.95041,
+        "roc_auc": 0.98917,
+        "brier": 0.04545,
+        "ece": 0.04529,
+        "tn": 113,
+        "fp": 7,
+        "fn": 5,
+        "tp": 115
+      },
+      "region": {
+        "n": 240,
+        "threshold": 0.3288,
+        "accuracy": 0.95,
+        "precision": 0.95763,
+        "recall": 0.94167,
+        "f1": 0.94958,
+        "roc_auc": 0.98222,
+        "brier": 0.04958,
+        "ece": 0.05351,
+        "tn": 115,
+        "fp": 5,
+        "fn": 7,
+        "tp": 113
+      }
+    }
+  }
+}

@@ -23,6 +23,10 @@ def verify_manifest_checksum(manifest_csv: Path, sha256_file: Path | None = None
     if sha256_file is not None and sha256_file.is_file():
         expected = sha256_file.read_text(encoding="utf-8").strip().split()[0]
         if actual != expected:
+            # Git checkout may translate the original Windows CSV to LF on Linux.
+            lf = manifest_csv.read_bytes().replace(b"\r\n", b"\n")
+            if any(hashlib.sha256(buf).hexdigest() == expected for buf in (lf, lf.replace(b"\n", b"\r\n"))):
+                return actual
             raise ValueError(f"Manifest SHA-256 mismatch: expected {expected}, got {actual}")
     return actual
 
@@ -82,6 +86,7 @@ class MediaTraceDataset(Dataset):
             "x_spatial": x_spatial,
             "x_freq": x_freq,
             "label": torch.tensor(float(row["label"]), dtype=torch.float32),
+            "sample_weight": float(row.get("sample_weight", 1.0)),
             "image_id": row["image_id"],
             "generator_family": row["generator_family"],
             "split": row["split"],

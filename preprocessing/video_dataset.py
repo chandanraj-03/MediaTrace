@@ -5,13 +5,14 @@ from __future__ import annotations
 import csv
 import random
 from dataclasses import dataclass
+from collections import Counter
 from pathlib import Path
 
 import torch
 from torch.utils.data import DataLoader, Dataset
 from torchvision.transforms import functional as TF
 
-from preprocessing.image_preprocessing import DualStreamTransform
+from preprocessing.image_preprocessing import DualStreamTransform, apply_jpeg_compression, apply_resize_perturbation
 from preprocessing.video_preprocessing import ALLOWED_VIDEO_EXTENSIONS, extract_video_frames_from_path
 
 
@@ -24,6 +25,10 @@ class VideoSample:
     split: str
     video_id: str
     generator_family: str = "unknown"
+    group_id: str = ""
+    identity_id: str = ""
+    source_id: str = ""
+    sha256: str = ""
 
 
 def _parse_label(raw: str | int) -> int:
@@ -53,7 +58,11 @@ def load_video_manifest(manifest_csv: Path, data_root: Path | None = None) -> li
                     video_path=p,
                     label=_parse_label(row["label"]),
                     split=str(row.get("split", "train")).strip().lower(),
-                    video_id=str(row.get("video_id") or p.stem),
+                    video_id=str(row.get("video_id") or rel),
+                    group_id=(row.get("group_id") or "").strip(),
+                    source_id=(row.get("source_id") or "").strip(),
+                    identity_id=(row.get("identity_id") or "").strip(),
+                    sha256=(row.get("sha256") or "").strip().lower(),
                     generator_family=str(row.get("generator_family") or "unknown"),
                 )
             )
@@ -108,18 +117,23 @@ class VideoClipDataset(Dataset):
         samples: list[VideoSample],
         num_frames: int = 8,
         is_train: bool = True,
+        stress: bool = False,
     ) -> None:
         self.samples = samples
+        self.counts = Counter(s.label for s in samples)
+        self.stress = stress
         self.num_frames = max(1, int(num_frames))
         self.is_train = is_train
-        self.transform = DualStreamTransform(is_train=is_train)
+        # RandomCrop per frame introduces artificial motion. Keep geometry stable and augment at clip level.
+        self.transform = DualStreamTransform(is_train=False)
 
     def __len__(self) -> int:
         return len(self.samples)
 
     def __getitem__(self, index: int) -> dict[str, object]:
         sample = self.samples[index]
-        frames, _ = extract_video_frames_from_path(sample.video_path, num_frames=self.num_frames)
+        frames, _ = extract_video_frames_from_path(sample.video_path, num_frames=self.num_frames, jitter=self.is_train)
+        valid_frames = len(frames)
         # Pad short clips by repeating last frame so every tensor has exact length T
         while len(frames) < self.num_frames:
             frames.append(frames[-1])
@@ -129,22 +143,26 @@ class VideoClipDataset(Dataset):
         sp_list: list[torch.Tensor] = []
         fq_list: list[torch.Tensor] = []
 
-        orig_train = self.transform.is_train
-        # Disable per-frame random hflip inside DualStreamTransform; handle clip-level flip here
-        self.transform.is_train = False
-        try:
-            for sf in frames[: self.num_frames]:
-                img = TF.hflip(sf.image) if flip else sf.image
-                x_sp, x_fq = self.transform(img)
-                sp_list.append(x_sp)
-                fq_list.append(x_fq)
-        finally:
-            self.transform.is_train = orig_train
+        jpeg_quality = int(torch.randint(55, 96, (1,)).item()) if self.is_train and torch.rand(1).item() < 0.35 else None
+        resize_scale = float(torch.empty(1).uniform_(0.65, 0.95).item()) if self.is_train and torch.rand(1).item() < 0.25 else None
+        if self.stress:
+            resize_scale, jpeg_quality = 0.75, 70
+        for sf in frames[: self.num_frames]:
+            img = TF.hflip(sf.image) if flip else sf.image
+            if resize_scale is not None:
+                img = apply_resize_perturbation(img, resize_scale)
+            if jpeg_quality is not None:
+                img = apply_jpeg_compression(img, jpeg_quality)
+            x_sp, x_fq = self.transform(img)
+            sp_list.append(x_sp)
+            fq_list.append(x_fq)
 
         return {
             "x_spatial": torch.stack(sp_list, dim=0),
             "x_freq": torch.stack(fq_list, dim=0),
             "label": torch.tensor(float(sample.label), dtype=torch.float32),
+            "frame_mask": torch.arange(self.num_frames) < valid_frames,
+            "sample_weight": len(self.samples) / (2 * self.counts[sample.label]) if self.is_train else 1.,
             "video_id": sample.video_id,
             "generator_family": sample.generator_family,
         }

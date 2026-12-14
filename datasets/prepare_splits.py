@@ -169,6 +169,8 @@ def normalize_and_materialize(
         new_row = dict(row)
         new_row["abs_path"] = str(dst.resolve())
         new_row["rel_path"] = str(dst.relative_to(out_root)).replace("\\", "/")
+        new_row["file_size_bytes"] = dst.stat().st_size
+        new_row["sha256"] = hashlib.sha256(dst.read_bytes()).hexdigest()
         new_row["format"] = "JPEG"
         new_row["est_jpeg_quality"] = jpeg_quality
         new_row["image_id"] = f"{split}_{gen}_{idx:06d}"

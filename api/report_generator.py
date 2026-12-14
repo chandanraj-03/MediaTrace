@@ -52,6 +52,23 @@ def build_html_report(analysis: dict[str, Any]) -> str:
     pred = html.escape(str(analysis.get("prediction", "UNKNOWN")))
     conf_pct = float(analysis.get("confidence", 0.0)) * 100.0
     ai_cal = float(analysis.get("ai_probability_calibrated", 0.0)) * 100.0
+    primary_model = html.escape(str(analysis.get("primary_model") or "Option C"))
+    scope = str(analysis.get("calibration_scope") or "image estimate")
+    score_label = "Provisional model score" if "unvalidated" in scope else "Calibrated chosen-class score"
+    secondary = analysis.get("secondary_assessment")
+    secondary_html = ""
+    if secondary:
+        secondary_html = (
+            f'<div class="box"><strong>Independent model check:</strong> {html.escape(str(secondary["model"]))} — '
+            f'{html.escape(str(secondary["prediction"]))}, raw AI score {float(secondary["ai_probability_raw"])*100:.2f}% '
+            f'(threshold {float(secondary["decision_threshold"])*100:.2f}%). '
+            + ('Models disagree; treat the result as uncertain.' if secondary['prediction'] != analysis.get('prediction') else '') + '</div>'
+        )
+    region_rows = "".join(
+        f'<tr><td>{html.escape(str(r["name"]))}</td><td>{html.escape(str(r["box"]))}</td><td>{float(r["raw_logit"]):.3f}</td></tr>'
+        for r in analysis.get('region_evidence', [])
+    )
+    region_html = '<div class="box"><strong>Region evidence</strong><table><tr><th>Region</th><th>Source bounds</th><th>Raw logit</th></tr>'+region_rows+'</table></div>' if region_rows else ''
 
     video_meta_line = ""
     if is_video:
@@ -110,12 +127,14 @@ def build_html_report(analysis: dict[str, Any]) -> str:
 </head>
 <body>
   <h1>MediaTrace Forensic Report</h1>
-  <div class="sub">Generated: {ts} | Mode: {"Video (Group of Frames)" if is_video else "Image"} | Branches: {", ".join(map(html.escape, analysis.get("active_branches", [])))}</div>
+  <div class="sub">Generated: {ts} | Mode: {"Video (Group of Frames)" if is_video else "Image"} | Primary model: {primary_model} | Evidence scope: {html.escape(scope)}</div>
   <div class="summary">
     <div class="box"><div>Predicted Verdict</div><div class="verdict">{pred}</div></div>
-    <div class="box"><div>Confidence (Calibrated)</div><strong>{conf_pct:.2f}%</strong><br/>AI Prob: {ai_cal:.2f}% (Threshold: {analysis.get("decision_threshold")})</div>
+    <div class="box"><div>{score_label}</div><strong>{conf_pct:.2f}%</strong><br/>AI estimate: {ai_cal:.2f}% (Raw-score threshold: {analysis.get("decision_threshold")})</div>
     <div class="box"><div>{"Video" if is_video else "Image"} Metadata</div>{html.escape(str(meta.get("filename", "")))}<br/>{meta.get("width")}x{meta.get("height")} {html.escape(str(meta.get("format", "")))} ({meta.get("file_size_bytes")} B){video_meta_line}</div>
   </div>
+  {secondary_html}
+  {region_html}
   {frames_table_html}
   <div class="grid">
     {_img_card(f"Preprocessed Input (224x224){rep_note}", "original_224")}

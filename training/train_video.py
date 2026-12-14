@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-import json
+import hashlib
 import sys
 from pathlib import Path
 
@@ -11,79 +11,11 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import numpy as np
-import torch
-import torch.nn as nn
 
 from models.video_model import MediaTraceVideoModel
-from preprocessing.video_dataset import create_video_dataloader, discover_video_samples, load_video_manifest
-from training.engine import count_parameters, set_global_seed
-from training.evaluate import compute_classification_metrics, fit_temperature, fit_youden_threshold, sigmoid
-
-
-@torch.no_grad()
-def evaluate_video_loader(
-    model: MediaTraceVideoModel,
-    loader: torch.utils.data.DataLoader,
-    device: torch.device,
-    use_amp: bool = True,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Return `(logits, labels)` numpy arrays across a video DataLoader."""
-    model.eval()
-    all_logits: list[np.ndarray] = []
-    all_labels: list[np.ndarray] = []
-    for batch in loader:
-        x_sp = batch["x_spatial"].to(device, non_blocking=True)
-        x_fq = batch["x_freq"].to(device, non_blocking=True)
-        labels = batch["label"].numpy()
-        with torch.amp.autocast(device.type, enabled=use_amp and device.type == "cuda"):
-            logits = model(x_sp, x_fq).squeeze(-1)
-        all_logits.append(logits.float().cpu().numpy())
-        all_labels.append(labels.astype(np.int64))
-    return np.concatenate(all_logits, axis=0), np.concatenate(all_labels, axis=0)
-
-
-def train_video_epoch(
-    model: MediaTraceVideoModel,
-    loader: torch.utils.data.DataLoader,
-    optimizer: torch.optim.Optimizer,
-    scaler: torch.amp.GradScaler,
-    criterion: nn.Module,
-    device: torch.device,
-    grad_accum: int,
-    use_amp: bool,
-) -> float:
-    """Run one FP16 gradient-accumulated training epoch over video clips."""
-    model.train()
-    optimizer.zero_grad(set_to_none=True)
-    total_loss = 0.0
-    total_items = 0
-
-    for step, batch in enumerate(loader):
-        x_sp = batch["x_spatial"].to(device, non_blocking=True)
-        x_fq = batch["x_freq"].to(device, non_blocking=True)
-        y = batch["label"].to(device, non_blocking=True).unsqueeze(-1)
-
-        with torch.amp.autocast(device.type, enabled=use_amp and device.type == "cuda"):
-            logits = model(x_sp, x_fq)
-            loss = criterion(logits, y) / grad_accum
-
-        scaler.scale(loss).backward()
-        if (step + 1) % grad_accum == 0 or (step + 1) == len(loader):
-            scaler.unscale_(optimizer)
-            torch.nn.utils.clip_grad_norm_(
-                [p for p in model.parameters() if p.requires_grad],
-                max_norm=1.0,
-            )
-            scaler.step(optimizer)
-            scaler.update()
-            optimizer.zero_grad(set_to_none=True)
-
-        bsz = int(x_sp.shape[0])
-        total_loss += float(loss.detach().cpu()) * grad_accum * bsz
-        total_items += bsz
-
-    return total_loss / max(total_items, 1)
+from preprocessing.video_dataset import VideoClipDataset, discover_video_samples, load_video_manifest
+from training.engine import set_global_seed
+from training.adaptation import SplitGuard, adapt, add_options, digest
 
 
 def main() -> None:
@@ -109,97 +41,37 @@ def main() -> None:
     parser.add_argument("--lr-backbone", type=float, default=2e-5)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--val-ratio", type=float, default=0.2)
+    parser.add_argument("--run-dir", type=Path, default=ROOT / "experiments/runs/video_adapted")
+    add_options(parser)
     args = parser.parse_args()
-
+    if not 1 <= args.num_frames <= 32:
+        parser.error("--num-frames must be between 1 and 32")
     set_global_seed(args.seed)
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    use_amp = device.type == "cuda"
-
     if args.manifest_csv is not None:
         samples = load_video_manifest(args.manifest_csv, data_root=args.data_root)
+        fingerprint = digest(args.manifest_csv)
     else:
         samples = discover_video_samples(args.data_dir, val_ratio=args.val_ratio, seed=args.seed)
-
-    train_loader = create_video_dataloader(
-        samples, "train", num_frames=args.num_frames, batch_size=args.batch_size, is_train=True, seed=args.seed
-    )
-    val_loader = create_video_dataloader(
-        samples, "val", num_frames=args.num_frames, batch_size=args.batch_size, is_train=False, seed=args.seed
-    )
-
-    model = MediaTraceVideoModel(active_branches=("cnn", "vit", "frequency"), pretrained=False)
-    if args.init_ckpt.is_file():
-        model.load_image_checkpoint(args.init_ckpt)
-        print(f"Initialized video backbone from {args.init_ckpt}")
-    model.to(device)
-
-    criterion = nn.BCEWithLogitsLoss()
-    scaler = torch.amp.GradScaler(device.type, enabled=use_amp)
-
-    best_auc = -1.0
-    best_state = None
-
-    stages = [
-        ("head_only", args.epochs_stage1, args.lr_head),
-        ("stage2_unfreeze", args.epochs_stage2, args.lr_backbone),
-    ]
-    for stage_name, n_epochs, lr in stages:
-        if n_epochs <= 0:
-            continue
-        model.configure_stage(stage_name)  # type: ignore[arg-type]
-        param_info = count_parameters(model)
-        print(f"Stage {stage_name}: trainable={param_info['trainable_params']:,} / {param_info['total_params']:,}")
-
-        params = [p for p in model.parameters() if p.requires_grad]
-        optimizer = torch.optim.AdamW(params, lr=lr, weight_decay=1e-4)
-
-        for epoch in range(1, n_epochs + 1):
-            loss = train_video_epoch(
-                model, train_loader, optimizer, scaler, criterion, device, args.grad_accum, use_amp
-            )
-            val_logits, val_labels = evaluate_video_loader(model, val_loader, device, use_amp=use_amp)
-            val_probs = sigmoid(val_logits)
-            metrics = compute_classification_metrics(val_labels, val_probs, threshold=0.5)
-            auc = float(metrics["roc_auc"] or metrics["accuracy"])
-            print(
-                f"[{stage_name}][{epoch}/{n_epochs}] loss={loss:.4f} "
-                f"val_acc={metrics['accuracy']:.4f} val_auc={metrics['roc_auc']}"
-            )
-            if auc >= best_auc:
-                best_auc = auc
-                best_state = {k: v.cpu() for k, v in model.state_dict().items()}
-
-    if best_state is not None:
-        model.load_state_dict(best_state)
-
-    val_logits, val_labels = evaluate_video_loader(model, val_loader, device, use_amp=use_amp)
-    val_probs = sigmoid(val_logits)
-    val_threshold = fit_youden_threshold(val_labels, val_probs)
-    temperature = fit_temperature(val_logits, val_labels)
-    cal_probs = sigmoid(val_logits / temperature)
-    final_metrics = {
-        "val_threshold": round(val_threshold, 5),
-        "temperature": round(temperature, 5),
-        "val_raw": compute_classification_metrics(val_labels, val_probs, threshold=val_threshold),
-        "val_calibrated": compute_classification_metrics(
-            val_labels, cal_probs, threshold=float(sigmoid(np.array([np.log(val_threshold / (1 - val_threshold)) / temperature]))[0])
-        ),
-    }
-
-    args.out_ckpt.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(
-        {
-            "model_state_dict": model.state_dict(),
-            "val_threshold": val_threshold,
-            "temperature": temperature,
-            "num_frames": args.num_frames,
-            "active_branches": ["cnn", "vit", "frequency"],
-        },
-        args.out_ckpt,
-    )
-    args.metrics_out.parent.mkdir(parents=True, exist_ok=True)
-    args.metrics_out.write_text(json.dumps(final_metrics, indent=2), encoding="utf-8")
-    print(f"Saved video checkpoint to {args.out_ckpt} and metrics to {args.metrics_out}")
+        fingerprint = hashlib.sha256(repr(samples).encode()).hexdigest()
+        print("Folder split cannot enforce identity or source separation. Prefer a grouped manifest.")
+    guard = SplitGuard(args.verify_files)
+    for sample in samples:
+        path = sample.video_path.resolve(strict=True)
+        guard.check(path, sample.split, sample.sha256, group_id=sample.group_id,
+                    identity_id=sample.identity_id, video_id=sample.video_id, source_id=sample.source_id)
+    for split in ("train", "val"):
+        if {s.label for s in samples if s.split == split} != {0, 1}:
+            parser.error(f"{split} must contain both REAL and AI-generated clips")
+    train = VideoClipDataset([s for s in samples if s.split == "train"], args.num_frames, True)
+    evaluations = {}
+    for split in sorted({s.split for s in samples} - {"train"}):
+        subset = [s for s in samples if s.split == split]
+        evaluations[split] = tuple(VideoClipDataset(subset, args.num_frames, False, stress=v) for v in (False, True))
+    model = MediaTraceVideoModel(pretrained=False)
+    model.backbone.use_gradient_checkpointing = args.checkpointing
+    model.load_image_checkpoint(args.init_ckpt)
+    stages = [("head_only", args.epochs_stage1, args.lr_head), ("stage2_unfreeze", args.epochs_stage2, args.lr_backbone)]
+    adapt(args, model, train, evaluations, stages, fingerprint)
 
 
 if __name__ == "__main__":

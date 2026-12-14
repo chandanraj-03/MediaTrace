@@ -147,7 +147,9 @@ class DualStreamTransform:
         input_size: int = 224,
         eval_resize_short_edge: int = 256,
         is_train: bool = False,
+        align_crops: bool = False,
     ) -> None:
+        self.align_crops = align_crops
         self.input_size = input_size
         self.eval_resize_short_edge = eval_resize_short_edge
         self.is_train = is_train
@@ -172,6 +174,20 @@ class DualStreamTransform:
         # Apply horizontal flip consistently across both streams during training
         if self.is_train and torch.rand(1).item() < 0.5:
             img = TF.hflip(img)
+
+        if self.is_train and self.align_crops:
+            # Both streams see the same subject. Preserve the original pixel spacing for FFT.
+            resized = TF.resize(img, self.eval_resize_short_edge, interpolation=transforms.InterpolationMode.BILINEAR)
+            size = self.input_size
+            i, j, _, _ = transforms.RandomCrop.get_params(resized, (size, size))
+            spatial = TF.crop(resized, i, j, size, size)
+            cx = (j + size / 2) * img.width / resized.width
+            cy = (i + size / 2) * img.height / resized.height
+            x = max(0, min(round(cx - size / 2), img.width - size))
+            y = max(0, min(round(cy - size / 2), img.height - size))
+            patch = img.crop((x, y, min(x + size, img.width), min(y + size, img.height)))
+            native = _extract_native_or_reflect_patch(patch, size)
+            return self.to_imagenet(spatial), TF.to_tensor(native)
 
         spatial_img = self.spatial_geom(img)
         x_spatial = self.to_imagenet(spatial_img)
