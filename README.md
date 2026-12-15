@@ -1,42 +1,81 @@
-# MediaTrace — Multi-Branch AI-Generated Image & Video Forensics
+# MediaTrace — Multimodal AI Media Forensics
 
-Multi-branch media forensics system classifying images and videos as `REAL` or `AI-GENERATED` by combining spatial, global-attention, and frequency-domain cues with visual explainability and calibrated confidence reporting.
+MediaTrace is a research-oriented framework for detecting AI-generated images and synthetic speech using complementary forensic features, pretrained representations, calibrated predictions and adaptive reliability fusion.
 
-## Architecture
+## Project Status
 
-### Image Forensics (`MediaTraceModel`)
-1. **Branch A — CNN (`resnet50`, `IMAGENET1K_V2`):** Captures local texture, edge, and upsampling/generation artifacts (+ **Grad-CAM**).
-2. **Branch B — Vision Transformer (`vit_tiny_patch16_224`):** Captures global spatial relationships and long-range structural inconsistencies (+ **Attention Rollout**).
-3. **Branch C — Frequency Analysis (`GroupNorm` Spectral CNN):** Computes on-the-fly GPU 2D Hann-windowed FFT log-magnitude spectra (`RGB + Luminance`) and 1D Radially Averaged Power Spectrum (**RAPS**) profiles, with reflect-padding for images smaller than `224x224`.
-4. **Fusion Head:** L2-normalizes each `256`-dim branch projection before fusion into a calibrated binary classifier (plus standalone and pairwise ablation support across `exp0`–`exp7`).
+The research methodology, literature review, architecture design and initial prototype infrastructure have been developed. The repository retains an earlier image/video experimental implementation. The following image and speech architecture represents the proposed research extension; implementation and validation of its new components remain pending.
 
-### Video Forensics (`MediaTraceVideoModel`)
-- Uniformly samples frames from uploaded or manifest-indexed video clips (`.mp4`, `.webm`, `.mov`, `.avi`, `.mkv`).
-- Supports both frame-level aggregation (`mean_logit`, `max_prob`, `majority_vote`) with `center` or `multi_crop` evaluation and learned **temporal modeling** (`temporal` mode) via `TemporalAttentionPool` and inter-frame feature-difference cues.
+## Proposed Architecture
 
-## Hardware & Environment Target
+### Image Forensics
 
-- **GPU:** NVIDIA GeForce RTX 3050 6GB (`6144 MiB` VRAM)
-- **OS / Runtime:** Windows, Python `3.12` managed via `uv` (`torch` / `torchvision` CUDA 12.6)
-- **Training Precision:** Mixed precision (`FP16`) with gradient accumulation (`effective_batch_size = 32`)
+- **Branch A — CLIP (ViT-B/16):** Frozen image encoder extracting 512-dimensional visual embeddings, followed by an MLP (512 → 128 → 1).
+- **Branch B — DCT and SRM:** Frequency-domain coefficients and spatial residual features processed by a lightweight CNN to identify subtle forensic artifacts.
+- **Diagnostic tests:** JPEG recompression, resizing and blurring; optional patch-level analysis.
+
+### Speech Forensics
+
+- **Branch A — wav2vec 2.0 Base:** Frozen speech encoder extracting 768-dimensional frame representations. Masked mean and standard deviation pooling produce 1,536 features for an MLP (1536 → 128 → 1).
+- **Branch B — LFCC and log-spectral features:** Complementary acoustic representations processed by a lightweight CNN.
+- **Preprocessing:** 16 kHz mono audio, four-second windows and two-second stride.
+- **Diagnostic tests:** MP3 compression, controlled noise and resampling; optional segment-level analysis.
+
+### BC-PARF
+
+Budget-Constrained Perturbation-Aware Reliability Fusion is the proposed shared decision framework for both modalities independently.
+
+1. Obtain initial branch predictions and input-quality measurements.
+2. Measure signed prediction changes under controlled transformations.
+3. Estimate branch correctness from available evidence.
+4. Normalize reliability weights and fuse branch logits.
+5. Calibrate the fused prediction using temperature scaling.
+6. Select additional tests according to expected loss reduction and processing cost.
+7. Return likely authentic, likely synthetic or inconclusive, with an evidence trace.
 
 ## Repository Structure
 
+The existing directory layout is retained. New research components are intended to be integrated into these directories; their presence is not implied by the directory names.
+
 ```text
-├── api/                # FastAPI serving layer (/health, /api/v1/analyze, /api/v1/report) & HTML/JSON report builder
-├── configs/            # YAML specs for branches, experiments (exp0–exp7), preprocessing, and benchmarks
-├── datasets/           # GenImage subset fetching, split preparation, multidomain manifest builder, manifests/
-├── explainability/     # ExplainabilityPipeline, Grad-CAM, ViT Attention Rollout, FFT/RAPS visualization, Deletion/Insertion faithfulness
-├── frontend/           # React + Vite web UI for image & video upload, heatmaps, frame scores, and report downloads
-├── models/             # CNN, ViT, Frequency, Fusion (MediaTraceModel), ClassificationHead, and Video (MediaTraceVideoModel) modules
-├── preprocessing/      # Image/video decoding, EXIF stripping, GPU FFT/RAPS, dataset loaders, and robustness perturbations
-├── reports/            # Saved evaluation reports, benchmark JSON/CSVs, RAPS baseline, and reliability plots
-├── scripts/            # Environment check, dataset audit, explainability eval, and final report generation
-├── tests/              # Unit and integration tests (API, data, env smoke, explainability, models, training, video temporal)
-└── training/           # Training engine, standalone/fusion/late-fusion/video trainers, calibration, and robustness evaluation
+MediaTrace/
+├── api/              # Existing FastAPI serving infrastructure; controller integration planned
+├── configs/          # Experiment and preprocessing configuration
+├── datasets/         # Dataset preparation and manifests
+├── experiments/      # Experimental runs
+├── explainability/   # Existing visualization infrastructure; evidence trace planned
+├── frontend/         # Existing React + Vite interface; speech support planned
+├── models/           # Existing model modules; CLIP, wav2vec and BC-PARF extensions planned
+├── preprocessing/    # Existing media processing; DCT, SRM and LFCC extensions planned
+├── reports/          # Existing prototype evaluation reports
+├── scripts/          # Environment checks, dataset auditing and reporting utilities
+├── tests/            # Software tests; new architecture tests planned
+├── training/         # Existing training infrastructure; reliability and selector training planned
+├── pyproject.toml    # Python dependencies and configuration
+├── uv.lock           # Locked dependency versions
+└── README.md
 ```
 
+## Datasets and Evaluation Plan
+
+| Modality | Primary dataset | External evaluation |
+| --- | --- | --- |
+| Image | GenImage | UniversalFakeDetect benchmark |
+| Speech | ASVspoof 2019 LA | ASVspoof 2021 DF |
+
+Planned evaluation includes unseen-generator generalization, compression and noise robustness, accuracy, F1, AUROC, speech EER, calibration error, Brier score, selective risk, coverage and inference latency. Ablations will compare individual branches, equal fusion, conventional learned fusion, signed perturbation responses, exhaustive testing and adaptive selection.
+
+## Hardware & Environment Target
+
+- Python, PyTorch, OpenCLIP, torchaudio, OpenCV, librosa and scikit-learn (target research stack).
+- FastAPI backend and React + Vite frontend.
+- Frozen pretrained encoders, cached embeddings and mixed precision where validated.
+
+- Existing prototype environment: Windows, Python 3.12 via `uv`, PyTorch/torchvision CUDA 12.6, RTX 3050 6GB target, FP16 and gradient accumulation (effective batch size 32). These settings are not validated for the proposed architecture.
+
 ## Setup & Reproduction Commands
+
+These are the original prototype commands, retained unchanged. They do not train the proposed CLIP, speech or BC-PARF components.
 
 ```powershell
 # 1. Install pinned CUDA environment
@@ -48,55 +87,93 @@ uv sync --python 3.12
 # 3. Dataset integrity, leakage & forensic shortcut audit
 .venv\Scripts\python.exe scripts\audit_dataset.py
 
-# 4. Standalone branches (Exp 1-3) + Late-Fusion baseline (Exp 0)
+# 4. Standalone branches and late-fusion baseline
 .venv\Scripts\python.exe training\train_branch.py --exp all
 .venv\Scripts\python.exe training\late_fusion.py
 
-# 5. Pairwise (Exp 4-6) & 3-Branch Fusion (Exp 7) Stage 1 + Stage 2
+# 5. Pairwise and three-branch fusion
 .venv\Scripts\python.exe training\train_fusion.py --exp all
 
-# 6. Optional: Fine-tune temporal video model initialized from an image checkpoint
+# 6. Optional legacy video experiment (outside current research scope)
 .venv\Scripts\python.exe training\train_video.py --data-dir <path-to-videos>
 
-# 7. Explainability panels, REAL RAPS baseline & Deletion/Insertion faithfulness
+# 7. Explainability evaluation
 .venv\Scripts\python.exe scripts\run_explainability_eval.py
 
-# 8. Calibration, per-generator & JPEG/Resize/Noise/Crop robustness evaluation
+# 8. Calibration and robustness evaluation
 .venv\Scripts\python.exe training\evaluate.py --robustness
 
-# 9. Compile final evaluation summary & run test suite
+# 9. Compile evaluation summary and run tests
 .venv\Scripts\python.exe scripts\generate_final_report.py
 .venv\Scripts\python.exe -m pytest -q
 ```
 
 ## Running the Web Application
 
-```powershell
-# Terminal 1: FastAPI backend
-.venv\Scripts\python.exe -m uvicorn api.main:app --host 127.0.0.1 --port 8000
+The following commands are retained from the existing repository documentation. They launch the earlier prototype, not the proposed BC-PARF architecture.
 
-# Terminal 2: React UI (Vite)
+```powershell
+uv sync --python 3.12
+.venv\Scripts\python.exe scripts\check_env.py
+.venv\Scripts\python.exe -m uvicorn api.main:app --host 127.0.0.1 --port 8000
+```
+
+In a separate terminal:
+
+```powershell
 cd frontend
 npm install
 npm run dev
 ```
 
 ### API Endpoints & Upload Limits
-- `GET /health` — Model, checkpoint, device, active branches, and temporal model readiness status.
-- `POST /api/v1/analyze` — Analyzes an uploaded **image** (`JPEG`, `PNG`, `WEBP`, up to `10 MB`, `<= 40M` pixels, EXIF stripped) or **video** (`.mp4`, `.webm`, `.mov`, `.avi`, `.mkv`, up to `50 MB`). Video requests accept `num_frames` (`1–32`, default `12`), `aggregation` (`mean_logit`, `max_prob`, `majority_vote`, `temporal`), and `crop_mode` (`center`, `multi_crop`).
-- `POST /api/v1/report` — Runs analysis and exports a downloadable `html` or `json` forensic report.
 
-Environment overrides: `MEDIATRACE_CKPT` (image checkpoint path) and `MEDIATRACE_VIDEO_CKPT` (optional temporal video checkpoint path).
+The following describes the existing prototype API, not the planned speech and BC-PARF integration.
+
+- `GET /health` — Model, checkpoint, device, active branches and temporal model readiness.
+- `POST /api/v1/analyze` — Image upload (`JPEG`, `PNG`, `WEBP`, up to 10 MB and 40 million pixels, EXIF stripped) or legacy video upload (`.mp4`, `.webm`, `.mov`, `.avi`, `.mkv`, up to 50 MB). Video options: `num_frames` (1–32, default 12), `aggregation` (`mean_logit`, `max_prob`, `majority_vote`, `temporal`), `crop_mode` (`center`, `multi_crop`).
+- `POST /api/v1/report` — Analysis and downloadable HTML or JSON forensic report.
+
+Environment overrides: `MEDIATRACE_CKPT` (image checkpoint) and `MEDIATRACE_VIDEO_CKPT` (optional legacy temporal checkpoint).
+
+Planned API extensions include speech upload validation, modality routing, adaptive forensic testing, calibrated three-way decisions and evidence traces. These extensions are not yet verified in the source code.
+
+## Research Progress
+
+| Component | Status |
+| --- | --- |
+| Literature review and research gap identification | Completed |
+| Image and speech architecture design | Completed |
+| BC-PARF mathematical formulation | Completed |
+| Initial frontend and backend infrastructure | Existing prototype |
+| Initial image experiments | Existing prototype; see reports |
+| CLIP and DCT/SRM branch integration | Planned |
+| wav2vec and LFCC branch integration | Planned |
+| Reliability estimator and adaptive test selector | Planned |
+| End-to-end evaluation of proposed architecture | Pending |
 
 ## Benchmark & Evaluation Summary
 
-Image evaluation uses the frozen, SHA-256 checksummed, JPEG-harmonized (`Q=90`, `subsampling=0`) benchmark in `datasets/manifests/genimage_clean_manifest.csv` (`13,595` images across `4` seen and `4` unseen generator families), with `datasets/build_multidomain_manifest.py` supporting combined GenImage + local face dataset manifests (`multidomain_manifest.csv`).
+### Existing prototype benchmark
 
-Full multi-seed metrics, per-generator breakdowns, JPEG/resize/noise/crop robustness sweeps, and Grad-CAM / ViT Rollout Deletion & Insertion faithfulness scores are documented in [reports/EVALUATION_REPORT.md](reports/EVALUATION_REPORT.md).
+The original repository documents a frozen, SHA-256 checksummed, JPEG-harmonized (`Q=90`, `subsampling=0`) benchmark in `datasets/manifests/genimage_clean_manifest.csv`, containing 13,595 images across four seen and four unseen generator families. `datasets/build_multidomain_manifest.py` supports combined GenImage and local face dataset manifests (`multidomain_manifest.csv`).
+
+Multi-seed metrics, per-generator breakdowns, JPEG/resize/noise/crop robustness sweeps and Grad-CAM / ViT rollout deletion and insertion scores are documented in [reports/EVALUATION_REPORT.md](reports/EVALUATION_REPORT.md). These results belong to the earlier ResNet50, ViT-Tiny and FFT/RAPS prototype, not CLIP or BC-PARF.
+
+### Proposed research benchmark
+
+The proposed pilot uses 10,000 samples per modality, with expansion to 25,000 per modality subject to dataset availability and profiling. Planned expanded split: 12,000 training, 2,000 branch validation, 4,000 reliability/selector development, 2,000 calibration and 5,000 independent test samples. Official protocols and source/speaker grouping take precedence. Compare signed responses against scalar stability and adaptive testing against fixed, random and exhaustive testing at comparable cost and coverage. No new benchmark results are claimed.
 
 ## Research Guardrails & Limitations
 
-- All reported metrics derive directly from logged runs under `experiments/runs/` and `reports/`.
-- Explainability maps (Grad-CAM, ViT Attention Rollout, FFT Spectrum, RAPS) highlight correlated model sensitivities and do **not** constitute causal proof of manipulation.
-- Confidence scores are validation-temperature-scaled estimates, not guaranteed ground-truth probabilities.
-- JPEG `Q=90` harmonization attenuates extreme high-frequency signals relative to raw uncompressed PNGs, and resolution/aspect-ratio differences across datasets remain a measurable metadata factor (reported alongside `>=224` subset metrics).
+Earlier experimental results are retained in [reports/EVALUATION_REPORT.md](reports/EVALUATION_REPORT.md). They apply to the earlier prototype and are not performance claims for the proposed architecture.
+
+MediaTrace is a forensic decision-support framework, not proof of media authenticity. Calibration and generalization must be evaluated independently. Video detection is outside the current research scope and remains a possible future extension.
+
+- All prototype metrics must be traceable to logged runs under `experiments/runs/` and `reports/`.
+- Grad-CAM, attention rollout, FFT and RAPS visualizations indicate model sensitivities, not causal proof.
+- Temperature-scaled confidence is an estimate and may degrade under dataset shift.
+- JPEG Q=90 harmonization attenuates high-frequency signals; resolution and aspect-ratio shortcuts require auditing.
+- Proposed diagnostic transformations must preserve the class label; severe degradation requires separate evaluation.
+- BC-PARF must be evaluated against matched-cost and matched-coverage baselines before claiming improvements or novelty.
+- The proposed system returns inconclusive when evidence is insufficient and no worthwhile feasible test remains.
